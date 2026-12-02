@@ -57,6 +57,14 @@ class ManejadorGlobalExcepcionesTest {
     }
 
     @Test
+    void toResponse_deberiaRetornar429_paraExcepcionDemasiadosIntentos() {
+        Response respuesta = manejador.toResponse(new ExcepcionDemasiadosIntentos("cuenta bloqueada"));
+
+        assertEquals(429, respuesta.getStatus());
+        assertCuerpo(respuesta, "cuenta bloqueada", 0);
+    }
+
+    @Test
     void toResponse_deberiaRetornar404_paraExcepcionNoEncontrado() {
         Response respuesta = manejador.toResponse(new ExcepcionNoEncontrado("no existe"));
 

@@ -59,6 +59,10 @@ public class ManejadorGlobalExcepciones implements ExceptionMapper<Throwable> {
         if (excepcion instanceof ExcepcionNoAutenticado excepcionNoAutenticado) {
             return construir(Response.Status.UNAUTHORIZED, excepcionNoAutenticado.getMessage(), excepcionNoAutenticado.getErrores());
         }
+        if (excepcion instanceof ExcepcionDemasiadosIntentos excepcionDemasiadosIntentos) {
+            return construir(Response.Status.TOO_MANY_REQUESTS, excepcionDemasiadosIntentos.getMessage(),
+                    excepcionDemasiadosIntentos.getErrores());
+        }
         if (excepcion instanceof ExcepcionNegocio excepcionNegocio) {
             return construir(Response.Status.BAD_REQUEST, excepcionNegocio.getMessage(), excepcionNegocio.getErrores());
         }
