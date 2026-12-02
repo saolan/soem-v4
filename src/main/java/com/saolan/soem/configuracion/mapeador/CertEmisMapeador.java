@@ -21,7 +21,8 @@ public interface CertEmisMapeador {
 
     CertEmisDTO aCertEmisDTO(CertEmis certEmis);
 
-    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    // PUT reemplaza el registro: un campo opcional en null se vacia (ver AGENTS.md, MAPSTRUCT).
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
     @Mapping(target = "certEmisId", ignore = true)
     void actualizarEntidadDesdeDto(CertEmisDTO certEmisDTO, @MappingTarget CertEmis certEmis);
 }

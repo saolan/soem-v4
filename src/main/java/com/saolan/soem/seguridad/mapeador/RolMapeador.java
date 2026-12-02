@@ -26,7 +26,8 @@ public interface RolMapeador {
 
     RolDTO aRolDTO(Rol rol);
 
-    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    // PUT reemplaza el registro: un campo opcional en null se vacia (ver AGENTS.md, MAPSTRUCT).
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
     @Mapping(target = "rolId", ignore = true)
     @Mapping(target = "permisos", ignore = true)
     @Mapping(target = "sucursales", ignore = true)
