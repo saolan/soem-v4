@@ -31,6 +31,7 @@ import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.saolan.soem.compartido.dto.ComboDTO;
+import com.saolan.soem.compartido.excepcion.ExcepcionDemasiadosIntentos;
 import com.saolan.soem.compartido.excepcion.ExcepcionNegocio;
 import com.saolan.soem.compartido.excepcion.ExcepcionNoAutenticado;
 import com.saolan.soem.compartido.excepcion.ExcepcionValidacion;
@@ -39,9 +40,11 @@ import com.saolan.soem.seguridad.dto.CambioClaveDTO;
 import com.saolan.soem.seguridad.dto.LoginRequestDTO;
 import com.saolan.soem.seguridad.mapeador.UsuarioMapeador;
 import com.saolan.soem.seguridad.mapeador.UsuarioMapeadorImpl;
+import com.saolan.soem.seguridad.modelo.BloqueoLogin;
 import com.saolan.soem.seguridad.modelo.PersUsua;
 import com.saolan.soem.seguridad.modelo.Persona;
 import com.saolan.soem.seguridad.modelo.RefreshToken;
+import com.saolan.soem.seguridad.repositorio.BloqueoLoginRepositorio;
 import com.saolan.soem.seguridad.repositorio.RefreshTokenRepositorio;
 import com.saolan.soem.seguridad.repositorio.RolPermRepositorio;
 import com.saolan.soem.seguridad.repositorio.RolSucuRepositorio;
@@ -65,6 +68,9 @@ class AutenticacionServicioTest {
 
     @Mock
     private RefreshTokenRepositorio refreshTokenRepositorio;
+
+    @Mock
+    private BloqueoLoginRepositorio bloqueoLoginRepositorio;
 
     @Mock
     private RolPermRepositorio rolPermRepositorio;
@@ -173,6 +179,90 @@ class AutenticacionServicioTest {
         assertThrows(ExcepcionNoAutenticado.class,
                 () -> autenticacionServicio.login(new LoginRequestDTO("usuario.test", "clave-incorrecta"), null, null));
         verify(rolSucuRepositorio, never()).resolverSucursalesAccesibles(any());
+    }
+
+    @Test
+    void login_deberiaRegistrarElFalloConLimiteYVentanaConfigurados_cuandoLaClaveEsIncorrecta() {
+        PersUsua usuario = nuevoUsuario(1, "usuario.test", "hash-almacenado", true);
+        when(usuarioRepositorio.buscarPorUsuari("usuario.test")).thenReturn(Optional.of(usuario));
+        when(claveServicio.verificar("clave-incorrecta", "hash-almacenado")).thenReturn(false);
+
+        assertThrows(ExcepcionNoAutenticado.class,
+                () -> autenticacionServicio.login(new LoginRequestDTO("usuario.test", "clave-incorrecta"), null, null));
+
+        ArgumentCaptor<OffsetDateTime> ahora = ArgumentCaptor.forClass(OffsetDateTime.class);
+        ArgumentCaptor<OffsetDateTime> inicioVentana = ArgumentCaptor.forClass(OffsetDateTime.class);
+        ArgumentCaptor<OffsetDateTime> bloqueadoHasta = ArgumentCaptor.forClass(OffsetDateTime.class);
+        verify(bloqueoLoginRepositorio).registrarFallo(eq(1), ahora.capture(), eq(7), inicioVentana.capture(),
+                bloqueadoHasta.capture());
+        assertEquals(ahora.getValue().minusMinutes(15), inicioVentana.getValue());
+        assertEquals(ahora.getValue().plusMinutes(15), bloqueadoHasta.getValue());
+        verify(bloqueoLoginRepositorio, never()).limpiar(any());
+    }
+
+    @Test
+    void login_deberiaLanzarDemasiadosIntentos_cuandoElFalloAlcanzaElLimite() {
+        PersUsua usuario = nuevoUsuario(1, "usuario.test", "hash-almacenado", true);
+        when(usuarioRepositorio.buscarPorUsuari("usuario.test")).thenReturn(Optional.of(usuario));
+        when(claveServicio.verificar("clave-incorrecta", "hash-almacenado")).thenReturn(false);
+        when(bloqueoLoginRepositorio.registrarFallo(eq(1), any(), eq(7), any(), any()))
+                .thenAnswer(invocacion -> Optional.of(invocacion.<OffsetDateTime>getArgument(4)));
+
+        ExcepcionDemasiadosIntentos excepcion = assertThrows(ExcepcionDemasiadosIntentos.class,
+                () -> autenticacionServicio.login(new LoginRequestDTO("usuario.test", "clave-incorrecta"), null, null));
+
+        assertEquals("Cuenta bloqueada temporalmente por intentos fallidos. Intente nuevamente en 15 minutos",
+                excepcion.getMessage());
+    }
+
+    @Test
+    void login_deberiaRechazarSinVerificarLaClave_mientrasLaCuentaEstaBloqueada() {
+        PersUsua usuario = nuevoUsuario(1, "usuario.test", "hash-almacenado", true);
+        when(usuarioRepositorio.buscarPorUsuari("usuario.test")).thenReturn(Optional.of(usuario));
+        when(bloqueoLoginRepositorio.buscarPorPersona(1))
+                .thenReturn(Optional.of(nuevoBloqueo(1, OffsetDateTime.now().plusMinutes(10))));
+
+        assertThrows(ExcepcionDemasiadosIntentos.class,
+                () -> autenticacionServicio.login(new LoginRequestDTO("usuario.test", "clave-correcta"), null, null));
+
+        verify(claveServicio, never()).verificar(any(), any());
+        verify(bloqueoLoginRepositorio, never()).registrarFallo(any(), any(), eq(7), any(), any());
+    }
+
+    @Test
+    void login_deberiaPermitirElIngresoYLimpiarLosIntentos_cuandoElBloqueoYaVencio() {
+        PersUsua usuario = nuevoUsuario(1, "usuario.test", "hash-almacenado", true);
+        when(usuarioRepositorio.buscarPorUsuari("usuario.test")).thenReturn(Optional.of(usuario));
+        when(bloqueoLoginRepositorio.buscarPorPersona(1))
+                .thenReturn(Optional.of(nuevoBloqueo(1, OffsetDateTime.now().minusMinutes(1))));
+        when(claveServicio.verificar("clave-correcta", "hash-almacenado")).thenReturn(true);
+        when(rolSucuRepositorio.resolverSucursalesAccesibles(1)).thenReturn(List.of(nuevaSucursal(10)));
+        when(tokenServicio.generarRefreshTokenCrudo()).thenReturn("refresh-crudo");
+        when(tokenServicio.hashearRefreshToken("refresh-crudo")).thenReturn("hash-refresh");
+
+        autenticacionServicio.login(new LoginRequestDTO("usuario.test", "clave-correcta"), null, null);
+
+        verify(bloqueoLoginRepositorio).limpiar(1);
+    }
+
+    @Test
+    void login_deberiaRegistrarElFalloSinRevertirlo() throws NoSuchMethodException {
+        Transactional transaccional = AutenticacionServicio.class
+                .getMethod("login", LoginRequestDTO.class, String.class, String.class)
+                .getAnnotation(Transactional.class);
+
+        assertTrue(Arrays.asList(transaccional.dontRollbackOn()).containsAll(
+                List.of(ExcepcionNoAutenticado.class, ExcepcionDemasiadosIntentos.class)));
+    }
+
+    @Test
+    void mensajeBloqueo_deberiaRedondearHaciaArribaLosMinutosRestantes() {
+        OffsetDateTime ahora = OffsetDateTime.now();
+
+        assertEquals("Cuenta bloqueada temporalmente por intentos fallidos. Intente nuevamente en 1 minuto",
+                AutenticacionServicio.mensajeBloqueo(ahora.plusSeconds(20), ahora));
+        assertEquals("Cuenta bloqueada temporalmente por intentos fallidos. Intente nuevamente en 11 minutos",
+                AutenticacionServicio.mensajeBloqueo(ahora.plusMinutes(10).plusSeconds(1), ahora));
     }
 
     @Test
@@ -683,6 +773,15 @@ class AutenticacionServicioTest {
         persona.setNombre("Nombre Test");
         persona.setEstado(Boolean.TRUE);
         return persona;
+    }
+
+    private BloqueoLogin nuevoBloqueo(Integer personaId, OffsetDateTime bloqueadoHasta) {
+        BloqueoLogin bloqueo = new BloqueoLogin();
+        bloqueo.setPersonaId(personaId);
+        bloqueo.setIntentosFallidos(0);
+        bloqueo.setFechaHoraUltimoFallo(bloqueadoHasta.minusMinutes(15));
+        bloqueo.setBloqueadoHasta(bloqueadoHasta);
+        return bloqueo;
     }
 
     private PersUsua nuevoUsuario(Integer personaId, String usuari, String claveHash, boolean estado) {
