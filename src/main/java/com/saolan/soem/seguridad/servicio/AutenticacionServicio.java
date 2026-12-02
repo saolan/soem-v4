@@ -1,5 +1,6 @@
 package com.saolan.soem.seguridad.servicio;
 
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -11,6 +12,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 import com.saolan.soem.compartido.dto.ComboDTO;
 import com.saolan.soem.compartido.dto.ErrorCampo;
+import com.saolan.soem.compartido.excepcion.ExcepcionDemasiadosIntentos;
 import com.saolan.soem.compartido.excepcion.ExcepcionNegocio;
 import com.saolan.soem.compartido.excepcion.ExcepcionNoAutenticado;
 import com.saolan.soem.compartido.excepcion.ExcepcionValidacion;
@@ -19,8 +21,10 @@ import com.saolan.soem.seguridad.dto.CambioClaveDTO;
 import com.saolan.soem.seguridad.dto.LoginRequestDTO;
 import com.saolan.soem.seguridad.dto.LoginRespuestaDTO;
 import com.saolan.soem.seguridad.mapeador.UsuarioMapeador;
+import com.saolan.soem.seguridad.modelo.BloqueoLogin;
 import com.saolan.soem.seguridad.modelo.PersUsua;
 import com.saolan.soem.seguridad.modelo.RefreshToken;
+import com.saolan.soem.seguridad.repositorio.BloqueoLoginRepositorio;
 import com.saolan.soem.seguridad.repositorio.RefreshTokenRepositorio;
 import com.saolan.soem.seguridad.repositorio.RolPermRepositorio;
 import com.saolan.soem.seguridad.repositorio.RolSucuRepositorio;
@@ -64,6 +68,9 @@ public class AutenticacionServicio {
     private RefreshTokenRepositorio refreshTokenRepositorio;
 
     @Inject
+    private BloqueoLoginRepositorio bloqueoLoginRepositorio;
+
+    @Inject
     private RolPermRepositorio rolPermRepositorio;
 
     @Inject
@@ -86,7 +93,22 @@ public class AutenticacionServicio {
     @ConfigProperty(name = "soem.jwt.refresh-token.gracia-reuso-segundos", defaultValue = "30")
     private long graciaReusoSegundos;
 
-    @Transactional
+    /** Inicializados para los tests ({@code @InjectMocks} no resuelve {@code @ConfigProperty}). */
+    @Inject
+    @ConfigProperty(name = "soem.seguridad.login.max-intentos", defaultValue = "7")
+    private int maxIntentosLogin = 7;
+
+    /** Duracion del bloqueo, y tambien la ventana en que deben ocurrir los fallos consecutivos. */
+    @Inject
+    @ConfigProperty(name = "soem.seguridad.login.bloqueo-minutos", defaultValue = "15")
+    private long bloqueoLoginMinutos = 15;
+
+    /**
+     * {@code dontRollbackOn}: el intento fallido se registra justo antes de
+     * lanzar la excepcion; sin esta excepcion a la regla, el rollback lo
+     * desharia y el limite de intentos nunca se alcanzaria.
+     */
+    @Transactional(dontRollbackOn = { ExcepcionNoAutenticado.class, ExcepcionDemasiadosIntentos.class })
     public ResultadoAutenticacion login(LoginRequestDTO request, String ipOrigen, String agenteUsuario) {
         Optional<PersUsua> usuarioActivo = usuarioRepositorio.buscarPorUsuari(request.usuario())
                 .filter(u -> Boolean.TRUE.equals(u.getEstado()));
@@ -97,10 +119,14 @@ public class AutenticacionServicio {
             throw new ExcepcionNoAutenticado(MENSAJE_CREDENCIALES_INVALIDAS);
         }
         PersUsua usuario = usuarioActivo.get();
+        OffsetDateTime ahora = OffsetDateTime.now();
+        validarSinBloqueo(usuario, ahora, ipOrigen);
         if (!claveServicio.verificar(request.clave(), usuario.getClave())) {
             registrarLoginFallido(request.usuario(), ipOrigen);
+            registrarIntentoFallido(usuario, ahora, ipOrigen);
             throw new ExcepcionNoAutenticado(MENSAJE_CREDENCIALES_INVALIDAS);
         }
+        bloqueoLoginRepositorio.limpiar(usuario.getPersonaId());
 
         List<Sucursal> sucursalesAccesibles = rolSucuRepositorio.resolverSucursalesAccesibles(usuario.getPersonaId());
         Sucursal sucursalActiva = resolverSucursalInicial(sucursalesAccesibles);
@@ -339,6 +365,40 @@ public class AutenticacionServicio {
     }
 
     /** Nunca registra la clave; el usuario se sanea para evitar inyeccion de lineas en el log. */
+    /**
+     * Rechaza el intento sin verificar la clave mientras la cuenta este
+     * bloqueada: los intentos durante el bloqueo no cuentan ni lo extienden.
+     */
+    private void validarSinBloqueo(PersUsua usuario, OffsetDateTime ahora, String ipOrigen) {
+        Optional<OffsetDateTime> bloqueadoHasta = bloqueoLoginRepositorio.buscarPorPersona(usuario.getPersonaId())
+                .filter(bloqueo -> bloqueo.estaBloqueado(ahora))
+                .map(BloqueoLogin::getBloqueadoHasta);
+        if (bloqueadoHasta.isPresent()) {
+            LOGGER.log(Level.WARNING, "Inicio de sesión rechazado por cuenta bloqueada: usuario={0}, ip={1}",
+                    new Object[] { usuario.getUsuari(), ipOrigen });
+            throw new ExcepcionDemasiadosIntentos(mensajeBloqueo(bloqueadoHasta.get(), ahora));
+        }
+    }
+
+    /** Suma un fallo; si alcanza el limite, la cuenta queda bloqueada y se informa con 429. */
+    private void registrarIntentoFallido(PersUsua usuario, OffsetDateTime ahora, String ipOrigen) {
+        Duration bloqueo = Duration.ofMinutes(bloqueoLoginMinutos);
+        Optional<OffsetDateTime> bloqueadoHasta = bloqueoLoginRepositorio.registrarFallo(usuario.getPersonaId(), ahora,
+                maxIntentosLogin, ahora.minus(bloqueo), ahora.plus(bloqueo));
+        if (bloqueadoHasta.isPresent()) {
+            LOGGER.log(Level.WARNING, "Cuenta bloqueada por {0} intentos fallidos: usuario={1}, ip={2}",
+                    new Object[] { maxIntentosLogin, usuario.getUsuari(), ipOrigen });
+            throw new ExcepcionDemasiadosIntentos(mensajeBloqueo(bloqueadoHasta.get(), ahora));
+        }
+    }
+
+    static String mensajeBloqueo(OffsetDateTime bloqueadoHasta, OffsetDateTime ahora) {
+        long segundos = Math.max(1, Duration.between(ahora, bloqueadoHasta).getSeconds());
+        long minutos = (segundos + 59) / 60;
+        return "Cuenta bloqueada temporalmente por intentos fallidos. Intente nuevamente en "
+                + minutos + (minutos == 1 ? " minuto" : " minutos");
+    }
+
     private void registrarLoginFallido(String usuario, String ipOrigen) {
         LOGGER.log(Level.WARNING, "Inicio de sesión fallido: usuario={0}, ip={1}",
                 new Object[] { sanearParaLog(usuario), ipOrigen });
