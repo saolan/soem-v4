@@ -88,7 +88,6 @@ class SucursalServicioTest {
     void crear_deberiaGuardarSucursal_cuandoDatosValidos() {
         SucursalDTO dto = crearSucursalDTO(null, "S001", "1234567890001", false);
         when(sucursalRepositorio.buscarPorCodigo("S001", null)).thenReturn(Optional.empty());
-        when(sucursalRepositorio.buscarPorRuc("1234567890001", null)).thenReturn(Optional.empty());
 
         SucursalDTO resultado = sucursalServicio.crear(dto);
 
@@ -101,7 +100,6 @@ class SucursalServicioTest {
     void crear_deberiaLanzarConflicto_cuandoCodigoDuplicado() {
         SucursalDTO dto = crearSucursalDTO(null, "S001", "1234567890001", false);
         when(sucursalRepositorio.buscarPorCodigo("S001", null)).thenReturn(Optional.of(new Sucursal()));
-        when(sucursalRepositorio.buscarPorRuc("1234567890001", null)).thenReturn(Optional.empty());
 
         ExcepcionConflicto excepcion = assertThrows(ExcepcionConflicto.class, () -> sucursalServicio.crear(dto));
 
@@ -111,16 +109,17 @@ class SucursalServicioTest {
     }
 
     @Test
-    void crear_deberiaLanzarConflicto_cuandoRucDuplicado() {
+    void crear_deberiaPermitirRucRepetido_porqueVariosEstablecimientosLoComparten() {
+        // El servicio ya no consulta el RUC: con codigo y descripcion libres, la sucursal se crea.
         SucursalDTO dto = crearSucursalDTO(null, "S001", "1234567890001", false);
-        when(sucursalRepositorio.buscarPorCodigo("S001", null)).thenReturn(Optional.empty());
-        when(sucursalRepositorio.buscarPorRuc("1234567890001", null)).thenReturn(Optional.of(new Sucursal()));
 
-        ExcepcionConflicto excepcion = assertThrows(ExcepcionConflicto.class, () -> sucursalServicio.crear(dto));
+        SucursalDTO resultado = sucursalServicio.crear(dto);
 
-        assertEquals(1, excepcion.getErrores().size());
-        assertEquals("ruc", excepcion.getErrores().get(0).campo());
-        verify(sucursalRepositorio, never()).crear(any());
+        assertEquals("1234567890001", resultado.ruc());
+        verify(sucursalRepositorio).buscarPorCodigo("S001", null);
+        verify(sucursalRepositorio).buscarPorDescri("Sucursal Test", null);
+        verify(sucursalRepositorio).crear(any(Sucursal.class));
+        verifyNoMoreInteractions(sucursalRepositorio);
     }
 
     @Test
@@ -128,7 +127,6 @@ class SucursalServicioTest {
         SucursalDTO dto = crearSucursalDTO(null, "S001", "1234567890001", false);
         when(sucursalRepositorio.buscarPorCodigo("S001", null)).thenReturn(Optional.empty());
         when(sucursalRepositorio.buscarPorDescri("Sucursal Test", null)).thenReturn(Optional.of(new Sucursal()));
-        when(sucursalRepositorio.buscarPorRuc("1234567890001", null)).thenReturn(Optional.empty());
 
         ExcepcionConflicto excepcion = assertThrows(ExcepcionConflicto.class, () -> sucursalServicio.crear(dto));
 
@@ -150,10 +148,10 @@ class SucursalServicioTest {
     }
 
     @Test
-    void crear_deberiaLanzarConflictoConDosErrores_cuandoCodigoYRucDuplicados() {
+    void crear_deberiaLanzarConflictoConDosErrores_cuandoCodigoYDescriDuplicados() {
         SucursalDTO dto = crearSucursalDTO(null, "S001", "1234567890001", false);
         when(sucursalRepositorio.buscarPorCodigo("S001", null)).thenReturn(Optional.of(new Sucursal()));
-        when(sucursalRepositorio.buscarPorRuc("1234567890001", null)).thenReturn(Optional.of(new Sucursal()));
+        when(sucursalRepositorio.buscarPorDescri("Sucursal Test", null)).thenReturn(Optional.of(new Sucursal()));
 
         ExcepcionConflicto excepcion = assertThrows(ExcepcionConflicto.class, () -> sucursalServicio.crear(dto));
 
@@ -164,14 +162,12 @@ class SucursalServicioTest {
     void crear_deberiaPermitirVariasMatrices_cuandoNuevaEsMatriz() {
         SucursalDTO dto = crearSucursalDTO(null, "S001", "1234567890001", true);
         when(sucursalRepositorio.buscarPorCodigo("S001", null)).thenReturn(Optional.empty());
-        when(sucursalRepositorio.buscarPorRuc("1234567890001", null)).thenReturn(Optional.empty());
 
         SucursalDTO resultado = sucursalServicio.crear(dto);
 
         assertTrue(resultado.matriz());
         verify(sucursalRepositorio).buscarPorCodigo("S001", null);
         verify(sucursalRepositorio).buscarPorDescri("Sucursal Test", null);
-        verify(sucursalRepositorio).buscarPorRuc("1234567890001", null);
         verify(sucursalRepositorio).crear(any(Sucursal.class));
         verifyNoMoreInteractions(sucursalRepositorio);
     }
@@ -184,7 +180,6 @@ class SucursalServicioTest {
         SucursalDTO dto = crearSucursalDTO(1, "S002", "1234567890002", false);
         when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(existente));
         when(sucursalRepositorio.buscarPorCodigo("S002", 1)).thenReturn(Optional.empty());
-        when(sucursalRepositorio.buscarPorRuc("1234567890002", 1)).thenReturn(Optional.empty());
 
         SucursalDTO resultado = sucursalServicio.modificar(1, dto);
 
@@ -207,7 +202,6 @@ class SucursalServicioTest {
         SucursalDTO dto = crearSucursalDTO(1, "S002", "1234567890001", false);
         when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(existente));
         when(sucursalRepositorio.buscarPorCodigo("S002", 1)).thenReturn(Optional.of(crearSucursalEntidad(2, "S002", "otro", false, true)));
-        when(sucursalRepositorio.buscarPorRuc("1234567890001", 1)).thenReturn(Optional.empty());
 
         assertThrows(ExcepcionConflicto.class, () -> sucursalServicio.modificar(1, dto));
     }
@@ -219,7 +213,6 @@ class SucursalServicioTest {
         when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(existente));
         when(sucursalRepositorio.buscarPorCodigo("S001", 1)).thenReturn(Optional.empty());
         when(sucursalRepositorio.buscarPorDescri("Sucursal Test", 1)).thenReturn(Optional.of(crearSucursalEntidad(2, "S002", "otro", false, true)));
-        when(sucursalRepositorio.buscarPorRuc("1234567890001", 1)).thenReturn(Optional.empty());
 
         ExcepcionConflicto excepcion = assertThrows(ExcepcionConflicto.class, () -> sucursalServicio.modificar(1, dto));
 
@@ -246,7 +239,6 @@ class SucursalServicioTest {
         SucursalDTO dto = crearSucursalDTO(1, "S001", "1234567890001", true);
         when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(existente));
         when(sucursalRepositorio.buscarPorCodigo("S001", 1)).thenReturn(Optional.empty());
-        when(sucursalRepositorio.buscarPorRuc("1234567890001", 1)).thenReturn(Optional.empty());
 
         sucursalServicio.modificar(1, dto);
 
@@ -254,7 +246,6 @@ class SucursalServicioTest {
         verify(sucursalRepositorio).buscarPorId(1);
         verify(sucursalRepositorio).buscarPorCodigo("S001", 1);
         verify(sucursalRepositorio).buscarPorDescri("Sucursal Test", 1);
-        verify(sucursalRepositorio).buscarPorRuc("1234567890001", 1);
         verifyNoMoreInteractions(sucursalRepositorio);
     }
 
@@ -283,7 +274,6 @@ class SucursalServicioTest {
     void crear_deberiaCrearActiva_aunqueElDtoIndiqueInactiva() {
         SucursalDTO dto = crearSucursalDTO(null, "S001", "1234567890001", false, false);
         when(sucursalRepositorio.buscarPorCodigo("S001", null)).thenReturn(Optional.empty());
-        when(sucursalRepositorio.buscarPorRuc("1234567890001", null)).thenReturn(Optional.empty());
 
         SucursalDTO resultado = sucursalServicio.crear(dto);
 
@@ -296,7 +286,6 @@ class SucursalServicioTest {
         SucursalDTO dto = crearSucursalDTO(1, "S001", "1234567890001", false, false);
         when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(existente));
         when(sucursalRepositorio.buscarPorCodigo("S001", 1)).thenReturn(Optional.empty());
-        when(sucursalRepositorio.buscarPorRuc("1234567890001", 1)).thenReturn(Optional.empty());
 
         sucursalServicio.modificar(1, dto);
 
@@ -309,7 +298,6 @@ class SucursalServicioTest {
         SucursalDTO dto = crearSucursalDTO(1, "S001", "1234567890001", false, true);
         when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(existente));
         when(sucursalRepositorio.buscarPorCodigo("S001", 1)).thenReturn(Optional.empty());
-        when(sucursalRepositorio.buscarPorRuc("1234567890001", 1)).thenReturn(Optional.empty());
 
         sucursalServicio.modificar(1, dto);
 

@@ -121,12 +121,13 @@ class SucursalRepositorioIT {
     }
 
     @Test
-    void buscarPorRuc_deberiaEncontrarYExcluirIdIndicado() {
+    void crear_deberiaPermitirRucRepetido_porqueVariosEstablecimientosLoComparten() {
         String ruc = rucAleatorio();
-        Sucursal sucursal = crear(nuevaSucursal(codigoAleatorio(), ruc, false));
+        Sucursal primera = crear(nuevaSucursal(codigoAleatorio(), ruc, false));
+        Sucursal segunda = crear(nuevaSucursal(codigoAleatorio(), ruc, false));
 
-        assertTrue(sucursalRepositorio.buscarPorRuc(ruc, null).isPresent());
-        assertTrue(sucursalRepositorio.buscarPorRuc(ruc, sucursal.getSucursalId()).isEmpty());
+        assertEquals(ruc, sucursalRepositorio.buscarPorId(primera.getSucursalId()).orElseThrow().getRuc());
+        assertEquals(ruc, sucursalRepositorio.buscarPorId(segunda.getSucursalId()).orElseThrow().getRuc());
     }
 
     @Test

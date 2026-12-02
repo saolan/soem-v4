@@ -10,10 +10,11 @@
   lower(codigo) = ? y lower(descri) = ?, que un indice sobre la columna sin
   lower() no puede resolver.
 
-  UQ_SUCURSAL_CODIGO (V1, UNIQUE (codigo) con mayusculas) se elimina: el nuevo
-  indice es mas estricto, asi que la restriccion queda redundante y solo
-  costaria mantener un segundo indice en cada escritura. UQ_SUCURSAL_RUC no se
-  toca: el RUC son solo digitos y se compara exacto.
+  UQ_SUCURSAL_CODIGO (UNIQUE (codigo) con mayusculas) se elimina si existe: el
+  nuevo indice es mas estricto, asi que la restriccion queda redundante y solo
+  costaria mantener un segundo indice en cada escritura. V1 solo la propone en
+  un bloque comentado, por eso IF EXISTS: sin el, una base creada desde cero
+  fallaria aqui. El RUC no se toca aqui (ver V13: puede repetirse).
 
   Si ya existen duplicados la migracion se detiene con un mensaje claro:
   decidir que sucursal renombrar es una decision sobre los datos, no de la
@@ -48,7 +49,7 @@ CREATE UNIQUE INDEX uq_sucursal_codigo_sin_mayusculas ON sucursal (lower(codigo)
 
 CREATE UNIQUE INDEX uq_sucursal_descri_sin_mayusculas ON sucursal (lower(descri));
 
-ALTER TABLE sucursal DROP CONSTRAINT uq_sucursal_codigo;
+ALTER TABLE sucursal DROP CONSTRAINT IF EXISTS uq_sucursal_codigo;
 
 comment on index UQ_SUCURSAL_CODIGO_SIN_MAYUSCULAS is
 'Codigo de sucursal unico sin distinguir mayusculas. Resuelve la validacion lower(codigo) = ? de SucursalRepositorio.';
