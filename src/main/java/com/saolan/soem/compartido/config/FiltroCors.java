@@ -21,15 +21,13 @@ import jakarta.ws.rs.ext.Provider;
  * {@code soem.cors.origen-permitido} (MicroProfile Config); nunca {@code "*"}
  * en producción, segun AGENTS.md. Responde el preflight {@code OPTIONS}
  * directamente y agrega los encabezados {@code Access-Control-*} a toda
- * respuesta.
+ * respuesta de JAX-RS. Las que el servidor envia antes (el 401 de MP-JWT)
+ * los reciben de {@link ExtensionCorsUndertow}.
  */
 @Provider
 @PreMatching
 @Priority(Priorities.HEADER_DECORATOR)
 public class FiltroCors implements ContainerRequestFilter, ContainerResponseFilter {
-
-    private static final String METODOS_PERMITIDOS = "GET, POST, PUT, DELETE, OPTIONS";
-    private static final String ENCABEZADOS_PERMITIDOS = "Authorization, Content-Type, Accept";
 
     @Inject
     @ConfigProperty(name = "soem.cors.origen-permitido")
@@ -44,11 +42,8 @@ public class FiltroCors implements ContainerRequestFilter, ContainerResponseFilt
 
     @Override
     public void filter(ContainerRequestContext requestContext, ContainerResponseContext responseContext) throws IOException {
-        responseContext.getHeaders().putSingle("Access-Control-Allow-Origin", origenPermitido);
-        responseContext.getHeaders().putSingle("Access-Control-Allow-Methods", METODOS_PERMITIDOS);
-        responseContext.getHeaders().putSingle("Access-Control-Allow-Headers", ENCABEZADOS_PERMITIDOS);
-        responseContext.getHeaders().putSingle("Access-Control-Allow-Credentials", "true");
+        EncabezadosCors.para(origenPermitido).forEach(responseContext.getHeaders()::putSingle);
         // Evita que un proxy o cache intermedio reutilice la respuesta para otro origen.
-        responseContext.getHeaders().add("Vary", "Origin");
+        responseContext.getHeaders().add(EncabezadosCors.VARY, EncabezadosCors.ORIGIN);
     }
 }
