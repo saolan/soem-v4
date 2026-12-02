@@ -7,17 +7,19 @@ import com.saolan.soem.compartido.dto.ComboDTO;
 import com.saolan.soem.compartido.dto.Paginacion;
 import com.saolan.soem.compartido.dto.ParametrosBusqueda;
 import com.saolan.soem.compartido.dto.RespuestaApi;
+import com.saolan.soem.compartido.excepcion.MensajesValidacion;
 import com.saolan.soem.compartido.seguridad.Accion;
 import com.saolan.soem.compartido.seguridad.RequierePermiso;
 import com.saolan.soem.configuracion.dto.SucuBodeDTO;
-import com.saolan.soem.configuracion.dto.SucuPrecDTO;
 import com.saolan.soem.configuracion.dto.SucuCertEmisDTO;
+import com.saolan.soem.configuracion.dto.SucuPrecDTO;
 import com.saolan.soem.configuracion.dto.SucursalDTO;
 import com.saolan.soem.configuracion.dto.SucursalFiltroDTO;
 import com.saolan.soem.configuracion.servicio.SucursalServicio;
 
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.DefaultValue;
@@ -90,7 +92,7 @@ public class SucursalControlador {
 
     @POST
     @RequierePermiso(recurso = RECURSO, accion = Accion.CREAR)
-    public Response crear(@Valid SucursalDTO sucursalDTO) {
+    public Response crear(@NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid SucursalDTO sucursalDTO) {
         SucursalDTO creada = sucursalServicio.crear(sucursalDTO);
         return Response.status(Response.Status.CREATED)
                 .entity(RespuestaApi.exito(creada, "Sucursal creada correctamente"))
@@ -100,7 +102,7 @@ public class SucursalControlador {
     @PUT
     @Path("/{id}")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response modificar(@PathParam("id") Integer id, @Valid SucursalDTO sucursalDTO) {
+    public Response modificar(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid SucursalDTO sucursalDTO) {
         SucursalDTO modificada = sucursalServicio.modificar(id, sucursalDTO);
         return Response.ok(RespuestaApi.exito(modificada, "Sucursal modificada correctamente")).build();
     }
@@ -132,7 +134,7 @@ public class SucursalControlador {
     @PUT
     @Path("/{id}/certificado-emision")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response guardarCertificadoEmisor(@PathParam("id") Integer id, @Valid SucuCertEmisDTO sucuCertEmisDTO) {
+    public Response guardarCertificadoEmisor(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid SucuCertEmisDTO sucuCertEmisDTO) {
         SucuCertEmisDTO guardado = sucursalServicio.guardarCertificadoEmisor(id, sucuCertEmisDTO);
         return Response.ok(RespuestaApi.exito(guardado, "Certificado de firma electrónica guardado correctamente")).build();
     }
@@ -156,7 +158,7 @@ public class SucursalControlador {
     @PUT
     @Path("/{id}/bodegas")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response reemplazarBodegas(@PathParam("id") Integer id, @Valid List<AsignacionAccesoDTO> asignaciones) {
+    public Response reemplazarBodegas(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid List<AsignacionAccesoDTO> asignaciones) {
         sucursalServicio.reemplazarBodegas(id, asignaciones);
         return Response.ok(RespuestaApi.<Void>exito(null, "Bodegas de la sucursal actualizadas correctamente")).build();
     }
@@ -172,7 +174,7 @@ public class SucursalControlador {
     @PUT
     @Path("/{id}/precios")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response reemplazarPrecios(@PathParam("id") Integer id, @Valid List<AsignacionAccesoDTO> asignaciones) {
+    public Response reemplazarPrecios(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid List<AsignacionAccesoDTO> asignaciones) {
         sucursalServicio.reemplazarPrecios(id, asignaciones);
         return Response.ok(RespuestaApi.<Void>exito(null, "Listas de precio de la sucursal actualizadas correctamente")).build();
     }

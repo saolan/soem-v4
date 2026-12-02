@@ -1,5 +1,6 @@
 package com.saolan.soem.compartido.excepcion;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -28,6 +29,10 @@ public class ManejadorGlobalExcepciones implements ExceptionMapper<Throwable> {
     private static final Logger LOGGER = Logger.getLogger(ManejadorGlobalExcepciones.class.getName());
     private static final String MENSAJE_ERROR_INTERNO =
             "Ocurrió un error interno. Contacte al administrador del sistema.";
+    private static final String MENSAJE_DUPLICADO_EN_BASE =
+            "Ya existe un registro con estos datos; actualice la información e intente nuevamente";
+    /** SQLState estandar de violacion de unicidad (PostgreSQL: unique_violation). */
+    private static final String SQLSTATE_VIOLACION_UNICIDAD = "23505";
 
     /**
      * Yasson solo informa la propiedad que fallo en el mensaje de su
@@ -64,6 +69,11 @@ public class ManejadorGlobalExcepciones implements ExceptionMapper<Throwable> {
             int estado = webApplicationException.getResponse().getStatus();
             return construir(Response.Status.fromStatusCode(estado), webApplicationException.getMessage(), List.of());
         }
+        if (esViolacionDeUnicidad(excepcion)) {
+            // Carrera entre dos altas que pasaron la validacion del Service: no es un error del servidor.
+            LOGGER.log(Level.WARNING, "La base rechazó un registro duplicado: {0}", excepcion.getClass().getName());
+            return construir(Response.Status.CONFLICT, MENSAJE_DUPLICADO_EN_BASE, List.of());
+        }
 
         LOGGER.log(Level.SEVERE, "Error no controlado al procesar la solicitud", excepcion);
         return respuestaErrorInterno();
@@ -97,6 +107,24 @@ public class ManejadorGlobalExcepciones implements ExceptionMapper<Throwable> {
                 ? "El valor debe ser un número válido"
                 : "El campo " + campo + " debe ser un número válido";
         return new ErrorCampo(campo, detalle);
+    }
+
+    /**
+     * Busca en la cadena de causas (incluido {@link SQLException#getNextException()},
+     * donde el driver deja el error real de un lote) una violacion de unicidad.
+     * Se usa el SQLState estandar, sin depender de Hibernate ni del driver.
+     */
+    static boolean esViolacionDeUnicidad(Throwable excepcion) {
+        for (Throwable causa = excepcion; causa != null; causa = causa.getCause()) {
+            if (causa instanceof SQLException excepcionSql) {
+                for (SQLException actual = excepcionSql; actual != null; actual = actual.getNextException()) {
+                    if (SQLSTATE_VIOLACION_UNICIDAD.equals(actual.getSQLState())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean contieneCausa(Throwable excepcion, Class<? extends Throwable> tipo) {

@@ -6,6 +6,7 @@ import com.saolan.soem.compartido.dto.ComboDTO;
 import com.saolan.soem.compartido.dto.Paginacion;
 import com.saolan.soem.compartido.dto.ParametrosBusqueda;
 import com.saolan.soem.compartido.dto.RespuestaApi;
+import com.saolan.soem.compartido.excepcion.MensajesValidacion;
 import com.saolan.soem.compartido.seguridad.Accion;
 import com.saolan.soem.compartido.seguridad.RequierePermiso;
 import com.saolan.soem.seguridad.dto.MenuDTO;
@@ -15,6 +16,7 @@ import com.saolan.soem.seguridad.servicio.MenuServicio;
 
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.DefaultValue;
@@ -91,7 +93,7 @@ public class MenuControlador {
 
     @POST
     @RequierePermiso(recurso = RECURSO, accion = Accion.CREAR)
-    public Response crear(@Valid MenuDTO menuDTO) {
+    public Response crear(@NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid MenuDTO menuDTO) {
         MenuDTO creado = menuServicio.crear(menuDTO);
         return Response.status(Response.Status.CREATED)
                 .entity(RespuestaApi.exito(creado, "Menú creado correctamente"))
@@ -101,7 +103,7 @@ public class MenuControlador {
     @PUT
     @Path("/{id}")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response modificar(@PathParam("id") Integer id, @Valid MenuDTO menuDTO) {
+    public Response modificar(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid MenuDTO menuDTO) {
         MenuDTO modificado = menuServicio.modificar(id, menuDTO);
         return Response.ok(RespuestaApi.exito(modificado, "Menú modificado correctamente")).build();
     }
