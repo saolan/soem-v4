@@ -59,7 +59,9 @@ import jakarta.ws.rs.core.Response;
 @ExtendWith(ArquillianExtension.class)
 class AuthControladorIT {
 
-    private static final String USUARIO_PRUEBA = System.getProperty("test.sucursales.usuario", "admin.test");
+    /** Origen del frontend en microprofile-config.properties (soem.cors.origen-permitido). */
+    private static final String ORIGEN_FRONTEND = "http://localhost:5173";
+    private static final String USUARIO_PRUEBA =System.getProperty("test.sucursales.usuario", "admin.test");
     private static final String CLAVE_PRUEBA = System.getProperty("test.sucursales.clave", "Prueba$2026");
     private static final String COOKIE_REFRESH = "refreshToken";
 
@@ -115,6 +117,36 @@ class AuthControladorIT {
         Response respuesta = login(USUARIO_PRUEBA, "clave-definitivamente-incorrecta");
 
         assertEquals(401, respuesta.getStatus());
+    }
+
+    /**
+     * El 401 de MP-JWT ante un Bearer invalido se envia antes de JAX-RS: sin
+     * ExtensionCorsUndertow llegaria sin encabezados CORS y el navegador lo
+     * ocultaria al frontend.
+     */
+    @Test
+    void conTokenInvalido_deberiaRetornar401ConEncabezadosCors() {
+        Response respuesta = target("api/v1/sucursales")
+                .request(MediaType.APPLICATION_JSON)
+                .header("Origin", ORIGEN_FRONTEND)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer token.definitivamente.invalido")
+                .get();
+
+        assertEquals(401, respuesta.getStatus());
+        assertEquals(ORIGEN_FRONTEND, respuesta.getHeaderString("Access-Control-Allow-Origin"));
+        assertEquals("true", respuesta.getHeaderString("Access-Control-Allow-Credentials"));
+    }
+
+    @Test
+    void respuestaDeJaxRs_deberiaTraerAccessControlAllowOriginUnaSolaVez() {
+        Response respuesta = target("api/v1/auth/login")
+                .request(MediaType.APPLICATION_JSON)
+                .header("Origin", ORIGEN_FRONTEND)
+                .post(Entity.entity(new LoginRequestDTO(USUARIO_PRUEBA, "clave-definitivamente-incorrecta"),
+                        MediaType.APPLICATION_JSON));
+
+        assertEquals(401, respuesta.getStatus());
+        assertEquals(1, respuesta.getHeaders().get("Access-Control-Allow-Origin").size());
     }
 
     @Test
