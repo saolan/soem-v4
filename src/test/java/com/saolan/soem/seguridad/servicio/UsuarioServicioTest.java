@@ -2,6 +2,7 @@ package com.saolan.soem.seguridad.servicio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -9,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.lang.reflect.Field;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -106,6 +108,27 @@ class UsuarioServicioTest {
 
         assertEquals("usuario.nuevo", existente.getUsuari());
         assertEquals("usuario.nuevo", resultado.usuari());
+    }
+
+    @Test
+    void modificar_deberiaVaciarLosOpcionalesEnviadosEnNull_sinTocarClaveNiEstadoDePersona() {
+        PersUsua existente = nuevoUsuario(1, "usuario.viejo");
+        existente.getPersona().setCorreo("anterior@test.com");
+        existente.getPersona().setTelefo("0999999999");
+        existente.setCaducaFechHora(OffsetDateTime.now().plusDays(30));
+        UsuarioDTO dto = new UsuarioDTO(1, "0999999999", "Apellido", null, null, null, null, null,
+                "usuario.viejo", false, null, true);
+        when(usuarioRepositorio.buscarPorId(1)).thenReturn(Optional.of(existente));
+        when(usuarioRepositorio.buscarPorUsuari("usuario.viejo")).thenReturn(Optional.of(existente));
+
+        usuarioServicio.modificar(1, dto);
+
+        assertNull(existente.getPersona().getNombre());
+        assertNull(existente.getPersona().getCorreo());
+        assertNull(existente.getPersona().getTelefo());
+        assertNull(existente.getCaducaFechHora());
+        assertEquals("hash-existente", existente.getClave());
+        assertEquals(Boolean.TRUE, existente.getPersona().getEstado());
     }
 
     @Test

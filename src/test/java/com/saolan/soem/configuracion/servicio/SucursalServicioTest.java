@@ -188,6 +188,26 @@ class SucursalServicioTest {
     }
 
     @Test
+    void modificar_deberiaVaciarLosCamposOpcionalesEnviadosEnNull_yConservarLosIgnorados() {
+        // PUT es un reemplazo completo: un opcional en null se vacia (AGENTS.md, MAPSTRUCT).
+        Sucursal existente = crearSucursalEntidad(1, "S001", "1234567890001", false, true);
+        existente.setNombreCome("Nombre Comercial");
+        existente.setLogoti("logo.png");
+        existente.setObligaCont(Boolean.TRUE);
+        SucursalDTO dto = crearSucursalDTO(1, "S001", "1234567890001", false, null);
+        when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(existente));
+        when(sucursalRepositorio.buscarPorCodigo("S001", 1)).thenReturn(Optional.empty());
+
+        sucursalServicio.modificar(1, dto);
+
+        assertNull(existente.getNombreCome());
+        assertNull(existente.getLogoti());
+        assertNull(existente.getObligaCont());
+        // estado no se modifica por PUT (se ignora en el mapeo): un null no lo toca.
+        assertEquals(Boolean.TRUE, existente.getEstado());
+    }
+
+    @Test
     void modificar_deberiaLanzarNoEncontrado_cuandoSucursalNoExiste() {
         SucursalDTO dto = crearSucursalDTO(99, "S099", "1234567890099", false);
         when(sucursalRepositorio.buscarPorId(99)).thenReturn(Optional.empty());

@@ -29,7 +29,8 @@ public interface UsuarioMapeador {
     @Mapping(target = "fechaNaci", source = "persona.fechaNaci")
     UsuarioDTO aUsuarioDTO(PersUsua persUsua);
 
-    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    // PUT reemplaza el registro: un campo opcional en null se vacia (ver AGENTS.md, MAPSTRUCT).
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
     @Mapping(target = "personaId", ignore = true)
     @Mapping(target = "persona.personaId", ignore = true)
     @Mapping(target = "persona.estado", ignore = true)

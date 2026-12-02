@@ -152,6 +152,7 @@ Reglas:
 - Evita mapeos manuales repetidos.
 - Ignora explícitamente los campos sensibles y los campos de auditoría que no deban modificarse.
 - En actualizaciones parciales, no reemplaces valores existentes con `null`, salvo que el requerimiento lo indique expresamente.
+- `PUT` es un **reemplazo completo** (decisión expresa): el mapeo de actualización usa `NullValuePropertyMappingStrategy.SET_TO_NULL`, así que un campo opcional en `null` o ausente se vacía. El frontend envía siempre el registro completo. Los obligatorios los rechaza Bean Validation; el identificador, la auditoría y los campos que no deben modificarse se ignoran con `@Mapping(ignore = true)`. Toda columna `NOT NULL` debe ser obligatoria en el DTO o ignorada en el mapeo. Si se necesita una actualización parcial, se usa `PATCH`, con `IGNORE`.
 
 ## AUDITORÍA Y BORRADO LÓGICO
 

@@ -28,7 +28,8 @@ public interface PrecioMapeador {
 
     PrecioDTO aPrecioDTO(Precio precio);
 
-    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    // PUT reemplaza el registro: un campo opcional en null se vacia (ver AGENTS.md, MAPSTRUCT).
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
     @Mapping(target = "precioId", ignore = true)
     @Mapping(target = "alcanc", ignore = true)
     @Mapping(target = "estado", ignore = true)

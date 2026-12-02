@@ -35,7 +35,8 @@ public interface SucursalMapeador {
 
     SucursalDTO aSucursalDTO(Sucursal sucursal);
 
-    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    // PUT reemplaza el registro: un campo opcional en null se vacia (ver AGENTS.md, MAPSTRUCT).
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
     @Mapping(target = "sucursalId", ignore = true)
     @Mapping(target = "estado", ignore = true)
     @Mapping(target = "certificadoEmisor", ignore = true)
