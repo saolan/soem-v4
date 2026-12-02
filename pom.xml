@@ -34,6 +34,9 @@
         <!-- maven-compiler-plugin -->
         <maven.compiler.release>21</maven.compiler.release>
 
+        <!-- Undertow servlet: no viene gestionado por el BOM de WildFly -->
+        <version.undertow.servlet>2.0.0.Final</version.undertow.servlet>
+
         <!-- MapStruct: no viene gestionado por el BOM de WildFly -->
         <version.mapstruct>1.6.3</version.mapstruct>
 
@@ -191,6 +194,29 @@
             <groupId>org.jboss.resteasy</groupId>
             <artifactId>resteasy-core-spi</artifactId>
             <scope>provided</scope>
+        </dependency>
+
+        <!-- Undertow (provided, lo aporta WildFly como dependencia implicita de
+             todo WAR): el 401 del mecanismo MP-JWT ante un token invalido o
+             vencido se envia antes de JAX-RS, sin pasar por FiltroCors.
+             Ver compartido.config.ExtensionCorsUndertow. Las versiones son las
+             de los modulos io.undertow.core e io.undertow.servlet de WildFly 40. -->
+        <dependency>
+            <groupId>io.undertow</groupId>
+            <artifactId>undertow-core</artifactId>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>io.undertow.ee</groupId>
+            <artifactId>undertow-servlet</artifactId>
+            <version>${version.undertow.servlet}</version>
+            <scope>provided</scope>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
         </dependency>
 
         <!-- MicroProfile JWT: autenticacion Bearer segun AGENTS.md. La API es
