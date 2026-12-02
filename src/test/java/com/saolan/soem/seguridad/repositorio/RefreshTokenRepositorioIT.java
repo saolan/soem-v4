@@ -2,6 +2,7 @@ package com.saolan.soem.seguridad.repositorio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -9,8 +10,13 @@ import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.jboss.arquillian.container.test.api.Deployment;
 import org.jboss.arquillian.junit5.ArquillianExtension;
@@ -85,15 +91,62 @@ class RefreshTokenRepositorioIT {
     }
 
     @Test
-    void crear_yBuscarPorHash_deberianFuncionarComoRoundTrip() {
+    void crear_yBuscarPorHashParaActualizar_deberianFuncionarComoRoundTrip() {
         PersUsua usuario = crearUsuario();
         String hash = hashAleatorio();
         crear(nuevoToken(usuario, hash, false, OffsetDateTime.now().plusDays(7)));
 
-        Optional<RefreshToken> encontrado = refreshTokenRepositorio.buscarPorHash(hash);
+        // El bloqueo pesimista exige una transaccion activa.
+        AtomicReference<Integer> personaIdEncontrada = new AtomicReference<>();
+        ejecutarEnTransaccion(() -> refreshTokenRepositorio.buscarPorHashParaActualizar(hash)
+                .ifPresent(token -> personaIdEncontrada.set(token.getUsuario().getPersonaId())));
 
-        assertTrue(encontrado.isPresent());
-        assertEquals(usuario.getPersonaId(), encontrado.get().getUsuario().getPersonaId());
+        assertEquals(usuario.getPersonaId(), personaIdEncontrada.get());
+    }
+
+    /**
+     * Reproduce dos renovaciones simultaneas con la misma cookie: mientras la
+     * primera transaccion tiene el token bloqueado, la segunda espera; cuando
+     * la primera lo rota y confirma, la segunda lee el token ya revocado. Sin
+     * el bloqueo, la segunda lo leeria vigente y emitiria otra sesion.
+     */
+    @Test
+    void buscarPorHashParaActualizar_deberiaEsperarAlBloqueo_yLeerElTokenYaRotado() throws Exception {
+        PersUsua usuario = crearUsuario();
+        String hash = hashAleatorio();
+        crear(nuevoToken(usuario, hash, false, OffsetDateTime.now().plusDays(7)));
+
+        ExecutorService ejecutor = Executors.newSingleThreadExecutor();
+        try {
+            userTransaction.begin();
+            Future<Boolean> segunda;
+            try {
+                RefreshToken bloqueado = refreshTokenRepositorio.buscarPorHashParaActualizar(hash).orElseThrow();
+
+                segunda = ejecutor.submit(() -> {
+                    AtomicReference<Boolean> revocado = new AtomicReference<>();
+                    ejecutarEnTransaccion(() -> revocado.set(
+                            refreshTokenRepositorio.buscarPorHashParaActualizar(hash).orElseThrow().getRevocado()));
+                    return revocado.get();
+                });
+
+                assertThrows(TimeoutException.class, () -> segunda.get(1, TimeUnit.SECONDS),
+                        "La segunda transaccion no debe leer el token mientras la primera lo tiene bloqueado");
+
+                bloqueado.setRevocado(Boolean.TRUE);
+                bloqueado.setFechaHoraRevocado(OffsetDateTime.now());
+                bloqueado.setMotivoRevocacion("rotacion");
+                userTransaction.commit();
+            } catch (Exception | AssertionError excepcion) {
+                // Libera el bloqueo para que la segunda transaccion no quede esperando.
+                userTransaction.rollback();
+                throw excepcion;
+            }
+
+            assertTrue(segunda.get(10, TimeUnit.SECONDS), "La segunda transaccion debe ver el token ya rotado");
+        } finally {
+            ejecutor.shutdownNow();
+        }
     }
 
     @Test
