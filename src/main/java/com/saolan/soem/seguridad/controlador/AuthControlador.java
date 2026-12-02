@@ -8,6 +8,7 @@ import org.eclipse.microprofile.jwt.JsonWebToken;
 
 import com.saolan.soem.compartido.dto.RespuestaApi;
 import com.saolan.soem.compartido.excepcion.ExcepcionNoAutenticado;
+import com.saolan.soem.compartido.excepcion.MensajesValidacion;
 import com.saolan.soem.compartido.seguridad.UtilidadClaims;
 import com.saolan.soem.seguridad.dto.CambioClaveDTO;
 import com.saolan.soem.seguridad.dto.CambioSucursalDTO;
@@ -24,6 +25,7 @@ import jakarta.json.JsonNumber;
 import jakarta.json.JsonValue;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.CookieParam;
 import jakarta.ws.rs.GET;
@@ -81,7 +83,7 @@ public class AuthControlador {
     @POST
     @Path("/login")
     @PermitAll
-    public Response login(@Valid LoginRequestDTO loginRequestDTO, @HeaderParam("User-Agent") String agenteUsuario) {
+    public Response login(@NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid LoginRequestDTO loginRequestDTO, @HeaderParam("User-Agent") String agenteUsuario) {
         ResultadoAutenticacion resultado = autenticacionServicio.login(loginRequestDTO, ipOrigen(), recortar(agenteUsuario));
         return respuestaConSesion(resultado, "Inicio de sesión exitoso");
     }
@@ -104,7 +106,7 @@ public class AuthControlador {
      */
     @POST
     @Path("/cambiar-sucursal")
-    public Response cambiarSucursal(@Valid CambioSucursalDTO cambioSucursalDTO,
+    public Response cambiarSucursal(@NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid CambioSucursalDTO cambioSucursalDTO,
             @CookieParam(COOKIE_REFRESH_TOKEN) String refreshTokenCrudo,
             @HeaderParam("User-Agent") String agenteUsuario) {
         Integer personaId = personaIdAutenticada();
@@ -168,7 +170,7 @@ public class AuthControlador {
      */
     @POST
     @Path("/cambiar-clave")
-    public Response cambiarClave(@Valid CambioClaveDTO cambioClaveDTO,
+    public Response cambiarClave(@NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid CambioClaveDTO cambioClaveDTO,
             @CookieParam(COOKIE_REFRESH_TOKEN) String refreshTokenCrudo,
             @HeaderParam("User-Agent") String agenteUsuario) {
         Integer personaId = personaIdAutenticada();

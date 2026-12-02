@@ -46,6 +46,28 @@ class ManejadorViolacionesValidacionTest {
     }
 
     @Test
+    void toResponse_deberiaInformarCampoCuerpo_cuandoLlegaSinCuerpo() {
+        ResteasyViolationException excepcion = mock(ResteasyViolationException.class);
+        when(excepcion.getReturnValueViolations()).thenReturn(List.of());
+        when(excepcion.getViolations()).thenReturn(List.of(
+                violacion("crear.arg0", MensajesValidacion.CUERPO_OBLIGATORIO, "null")));
+
+        Response respuesta = manejador.toResponse(excepcion);
+
+        assertEquals(400, respuesta.getStatus());
+        RespuestaApi<?> cuerpo = (RespuestaApi<?>) respuesta.getEntity();
+        assertEquals("cuerpo", cuerpo.errores().get(0).campo());
+        assertEquals(MensajesValidacion.CUERPO_OBLIGATORIO, cuerpo.errores().get(0).detalle());
+    }
+
+    @Test
+    void campoDe_noDeberiaConfundirUnCampoRealConUnParametro() {
+        assertEquals("cuerpo", ManejadorViolacionesValidacion.campoDe("modificar.arg1"));
+        assertEquals("argumento", ManejadorViolacionesValidacion.campoDe("crear.arg0.argumento"));
+        assertEquals("descri", ManejadorViolacionesValidacion.campoDe("crear.arg0.descri"));
+    }
+
+    @Test
     void toResponse_deberiaRetornar500_cuandoFallaElValorDeRetorno() {
         ResteasyViolationException excepcion = mock(ResteasyViolationException.class);
         when(excepcion.getReturnValueViolations()).thenReturn(List.of(

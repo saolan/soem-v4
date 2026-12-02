@@ -150,6 +150,19 @@ class SucursalControladorIT {
     }
 
     @Test
+    void crear_sinCuerpo_deberiaRetornar400ConCampoCuerpo() {
+        Response respuesta = target("api/v1/sucursales")
+                .request(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .post(Entity.entity("", MediaType.APPLICATION_JSON));
+
+        assertEquals(400, respuesta.getStatus());
+        RespuestaApi<Object> cuerpo = RespuestaPrueba.leer(respuesta, new GenericType<Object>() { });
+        assertFalse(cuerpo.exito());
+        assertEquals("cuerpo", cuerpo.errores().get(0).campo());
+    }
+
+    @Test
     void crear_deberiaRetornar201_yQuedarDisponibleParaBuscarPorId() {
         Response respuestaCrear = crear(sucursalDTO(null, codigoAleatorio(), rucAleatorio(), false));
         assertEquals(201, respuestaCrear.getStatus());

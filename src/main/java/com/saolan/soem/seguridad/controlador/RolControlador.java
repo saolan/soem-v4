@@ -7,6 +7,7 @@ import com.saolan.soem.compartido.dto.ComboDTO;
 import com.saolan.soem.compartido.dto.Paginacion;
 import com.saolan.soem.compartido.dto.ParametrosBusqueda;
 import com.saolan.soem.compartido.dto.RespuestaApi;
+import com.saolan.soem.compartido.excepcion.MensajesValidacion;
 import com.saolan.soem.compartido.seguridad.Accion;
 import com.saolan.soem.compartido.seguridad.RequierePermiso;
 import com.saolan.soem.seguridad.dto.RolDTO;
@@ -15,6 +16,7 @@ import com.saolan.soem.seguridad.servicio.RolServicio;
 
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.DefaultValue;
@@ -83,7 +85,7 @@ public class RolControlador {
 
     @POST
     @RequierePermiso(recurso = RECURSO, accion = Accion.CREAR)
-    public Response crear(@Valid RolDTO rolDTO) {
+    public Response crear(@NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid RolDTO rolDTO) {
         RolDTO creado = rolServicio.crear(rolDTO);
         return Response.status(Response.Status.CREATED)
                 .entity(RespuestaApi.exito(creado, "Rol creado correctamente"))
@@ -93,7 +95,7 @@ public class RolControlador {
     @PUT
     @Path("/{id}")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response modificar(@PathParam("id") Integer id, @Valid RolDTO rolDTO) {
+    public Response modificar(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid RolDTO rolDTO) {
         RolDTO modificado = rolServicio.modificar(id, rolDTO);
         return Response.ok(RespuestaApi.exito(modificado, "Rol modificado correctamente")).build();
     }
@@ -109,7 +111,7 @@ public class RolControlador {
     @PUT
     @Path("/{id}/permisos")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response reemplazarPermisos(@PathParam("id") Integer id, @Valid List<AsignacionAccesoDTO> asignaciones) {
+    public Response reemplazarPermisos(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid List<AsignacionAccesoDTO> asignaciones) {
         rolServicio.reemplazarPermisos(id, asignaciones);
         return Response.ok(RespuestaApi.<Void>exito(null, "Permisos del rol actualizados correctamente")).build();
     }
@@ -117,7 +119,7 @@ public class RolControlador {
     @PUT
     @Path("/{id}/sucursales")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response reemplazarSucursales(@PathParam("id") Integer id, @Valid List<AsignacionAccesoDTO> asignaciones) {
+    public Response reemplazarSucursales(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid List<AsignacionAccesoDTO> asignaciones) {
         rolServicio.reemplazarSucursales(id, asignaciones);
         return Response.ok(RespuestaApi.<Void>exito(null, "Sucursales del rol actualizadas correctamente")).build();
     }
@@ -125,7 +127,7 @@ public class RolControlador {
     @PUT
     @Path("/{id}/menus")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response reemplazarMenus(@PathParam("id") Integer id, @Valid List<AsignacionAccesoDTO> asignaciones) {
+    public Response reemplazarMenus(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid List<AsignacionAccesoDTO> asignaciones) {
         rolServicio.reemplazarMenus(id, asignaciones);
         return Response.ok(RespuestaApi.<Void>exito(null, "Menús del rol actualizados correctamente")).build();
     }

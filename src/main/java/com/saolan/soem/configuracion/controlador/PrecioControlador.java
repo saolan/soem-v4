@@ -6,6 +6,7 @@ import com.saolan.soem.compartido.dto.ComboDTO;
 import com.saolan.soem.compartido.dto.Paginacion;
 import com.saolan.soem.compartido.dto.ParametrosBusqueda;
 import com.saolan.soem.compartido.dto.RespuestaApi;
+import com.saolan.soem.compartido.excepcion.MensajesValidacion;
 import com.saolan.soem.compartido.seguridad.Accion;
 import com.saolan.soem.compartido.seguridad.RequierePermiso;
 import com.saolan.soem.configuracion.dto.PrecioDTO;
@@ -14,6 +15,7 @@ import com.saolan.soem.configuracion.servicio.PrecioServicio;
 
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.DefaultValue;
@@ -81,7 +83,7 @@ public class PrecioControlador {
 
     @POST
     @RequierePermiso(recurso = RECURSO, accion = Accion.CREAR)
-    public Response crear(@Valid PrecioDTO precioDTO) {
+    public Response crear(@NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid PrecioDTO precioDTO) {
         PrecioDTO creado = precioServicio.crear(precioDTO);
         return Response.status(Response.Status.CREATED)
                 .entity(RespuestaApi.exito(creado, "Lista de precio creada correctamente"))
@@ -91,7 +93,7 @@ public class PrecioControlador {
     @PUT
     @Path("/{id}")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response modificar(@PathParam("id") Integer id, @Valid PrecioDTO precioDTO) {
+    public Response modificar(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid PrecioDTO precioDTO) {
         PrecioDTO modificado = precioServicio.modificar(id, precioDTO);
         return Response.ok(RespuestaApi.exito(modificado, "Lista de precio modificada correctamente")).build();
     }
