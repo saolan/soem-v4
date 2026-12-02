@@ -118,6 +118,18 @@ class AuthControladorIT {
     }
 
     @Test
+    void login_sinCuerpo_deberiaRetornar400ConCampoCuerpo() {
+        Response respuesta = target("api/v1/auth/login")
+                .request(MediaType.APPLICATION_JSON)
+                .post(Entity.entity("", MediaType.APPLICATION_JSON));
+
+        assertEquals(400, respuesta.getStatus());
+        RespuestaApi<Object> cuerpo = RespuestaPrueba.leer(respuesta, new GenericType<Object>() { });
+        assertFalse(cuerpo.exito());
+        assertEquals("cuerpo", cuerpo.errores().get(0).campo());
+    }
+
+    @Test
     void refresh_deberiaRotarElTokenYRechazarElAnteriorPorReuso() {
         Response respuestaLogin = login(USUARIO_PRUEBA, CLAVE_PRUEBA);
         NewCookie cookieOriginal = respuestaLogin.getCookies().get(COOKIE_REFRESH);

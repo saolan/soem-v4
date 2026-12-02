@@ -6,6 +6,7 @@ import com.saolan.soem.compartido.dto.ComboDTO;
 import com.saolan.soem.compartido.dto.Paginacion;
 import com.saolan.soem.compartido.dto.ParametrosBusqueda;
 import com.saolan.soem.compartido.dto.RespuestaApi;
+import com.saolan.soem.compartido.excepcion.MensajesValidacion;
 import com.saolan.soem.compartido.seguridad.Accion;
 import com.saolan.soem.compartido.seguridad.RequierePermiso;
 import com.saolan.soem.seguridad.dto.PermisoDTO;
@@ -14,6 +15,7 @@ import com.saolan.soem.seguridad.servicio.PermisoServicio;
 
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
@@ -81,7 +83,7 @@ public class PermisoControlador {
 
     @POST
     @RequierePermiso(recurso = RECURSO, accion = Accion.CREAR)
-    public Response crear(@Valid PermisoDTO permisoDTO) {
+    public Response crear(@NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid PermisoDTO permisoDTO) {
         PermisoDTO creado = permisoServicio.crear(permisoDTO);
         return Response.status(Response.Status.CREATED)
                 .entity(RespuestaApi.exito(creado, "Permiso creado correctamente"))
@@ -91,7 +93,7 @@ public class PermisoControlador {
     @PUT
     @Path("/{id}")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response modificar(@PathParam("id") Integer id, @Valid PermisoDTO permisoDTO) {
+    public Response modificar(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid PermisoDTO permisoDTO) {
         PermisoDTO modificado = permisoServicio.modificar(id, permisoDTO);
         return Response.ok(RespuestaApi.exito(modificado, "Permiso modificado correctamente")).build();
     }

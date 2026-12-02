@@ -6,6 +6,7 @@ import com.saolan.soem.compartido.dto.ComboDTO;
 import com.saolan.soem.compartido.dto.Paginacion;
 import com.saolan.soem.compartido.dto.ParametrosBusqueda;
 import com.saolan.soem.compartido.dto.RespuestaApi;
+import com.saolan.soem.compartido.excepcion.MensajesValidacion;
 import com.saolan.soem.compartido.seguridad.Accion;
 import com.saolan.soem.compartido.seguridad.RequierePermiso;
 import com.saolan.soem.configuracion.dto.BodegaDTO;
@@ -14,6 +15,7 @@ import com.saolan.soem.configuracion.servicio.BodegaServicio;
 
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.DefaultValue;
@@ -80,7 +82,7 @@ public class BodegaControlador {
 
     @POST
     @RequierePermiso(recurso = RECURSO, accion = Accion.CREAR)
-    public Response crear(@Valid BodegaDTO bodegaDTO) {
+    public Response crear(@NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid BodegaDTO bodegaDTO) {
         BodegaDTO creada = bodegaServicio.crear(bodegaDTO);
         return Response.status(Response.Status.CREATED)
                 .entity(RespuestaApi.exito(creada, "Bodega creada correctamente"))
@@ -90,7 +92,7 @@ public class BodegaControlador {
     @PUT
     @Path("/{id}")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response modificar(@PathParam("id") Integer id, @Valid BodegaDTO bodegaDTO) {
+    public Response modificar(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid BodegaDTO bodegaDTO) {
         BodegaDTO modificada = bodegaServicio.modificar(id, bodegaDTO);
         return Response.ok(RespuestaApi.exito(modificada, "Bodega modificada correctamente")).build();
     }

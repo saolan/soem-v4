@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Pattern;
 
 import org.jboss.resteasy.api.validation.ResteasyViolationException;
 
@@ -29,6 +30,8 @@ import jakarta.ws.rs.ext.Provider;
 public class ManejadorViolacionesValidacion implements ExceptionMapper<ResteasyViolationException> {
 
     private static final Logger LOGGER = Logger.getLogger(ManejadorViolacionesValidacion.class.getName());
+    private static final Pattern PARAMETRO_SIN_NOMBRE = Pattern.compile("arg\\d+");
+    private static final String CAMPO_CUERPO = "cuerpo";
 
     @Override
     public Response toResponse(ResteasyViolationException excepcion) {
@@ -41,9 +44,19 @@ public class ManejadorViolacionesValidacion implements ExceptionMapper<ResteasyV
 
         List<ErrorCampo> errores = excepcion.getViolations().stream()
                 .map(violacion -> new ErrorCampo(
-                        ManejadorGlobalExcepciones.nombreCampo(Objects.toString(violacion.getPath(), "")),
+                        campoDe(Objects.toString(violacion.getPath(), "")),
                         violacion.getMessage()))
                 .toList();
         return ManejadorGlobalExcepciones.respuestaDeValidacion(errores);
+    }
+
+    /**
+     * Sin {@code -parameters}, una violacion sobre el parametro completo (el
+     * cuerpo vacio, {@code crear.arg0}) termina en {@code argN}: se informa
+     * como {@code cuerpo}, que el frontend puede interpretar.
+     */
+    static String campoDe(String rutaPropiedad) {
+        String campo = ManejadorGlobalExcepciones.nombreCampo(rutaPropiedad);
+        return PARAMETRO_SIN_NOMBRE.matcher(campo).matches() ? CAMPO_CUERPO : campo;
     }
 }

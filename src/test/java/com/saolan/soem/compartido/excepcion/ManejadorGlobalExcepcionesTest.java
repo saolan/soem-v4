@@ -1,12 +1,14 @@
 package com.saolan.soem.compartido.excepcion;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;
 
@@ -19,6 +21,8 @@ import com.saolan.soem.configuracion.dto.PrecioDTO;
 import jakarta.json.bind.Jsonb;
 import jakarta.json.bind.JsonbBuilder;
 import jakarta.json.bind.JsonbException;
+import jakarta.persistence.PersistenceException;
+import jakarta.transaction.RollbackException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
@@ -36,6 +40,8 @@ import jakarta.ws.rs.core.Response;
 class ManejadorGlobalExcepcionesTest {
 
     private static final String MENSAJE_ERROR_INTERNO = "Ocurrió un error interno. Contacte al administrador del sistema.";
+    private static final String MENSAJE_DUPLICADO_EN_BASE =
+            "Ya existe un registro con estos datos; actualice la información e intente nuevamente";
 
     private final ManejadorGlobalExcepciones manejador = new ManejadorGlobalExcepciones();
 
@@ -143,6 +149,48 @@ class ManejadorGlobalExcepcionesTest {
         assertEquals(MENSAJE_ERROR_INTERNO, cuerpo.mensaje());
         assertNotEquals("NullPointerException en la línea 42, tabla sucursal, columna x", cuerpo.mensaje());
         assertTrue(cuerpo.errores().isEmpty());
+    }
+
+    @Test
+    void toResponse_deberiaRetornar409SinDetalleTecnico_cuandoLaBaseRechazaUnDuplicado() {
+        SQLException unicidad = new SQLException("llave duplicada viola restricción de unicidad «uq_bodega_descri_sin_mayusculas»", "23505");
+
+        Response respuesta = manejador.toResponse(new PersistenceException("could not execute statement", unicidad));
+
+        assertEquals(409, respuesta.getStatus());
+        RespuestaApi<?> cuerpo = (RespuestaApi<?>) respuesta.getEntity();
+        assertEquals(MENSAJE_DUPLICADO_EN_BASE, cuerpo.mensaje());
+        assertTrue(cuerpo.errores().isEmpty());
+        assertFalse(cuerpo.toString().contains("uq_bodega"));
+    }
+
+    @Test
+    void toResponse_deberiaRetornar409_cuandoElDuplicadoLlegaAlConfirmarLaTransaccion() throws Exception {
+        // Dirty checking: el UPDATE se ejecuta al confirmar y JTA envuelve el error en RollbackException.
+        RollbackException rollback = new RollbackException("ARJUNA016053");
+        rollback.initCause(new PersistenceException(new SQLException("duplicado", "23505")));
+
+        Response respuesta = manejador.toResponse(new RuntimeException(rollback));
+
+        assertEquals(409, respuesta.getStatus());
+    }
+
+    @Test
+    void toResponse_deberiaRetornar409_cuandoElDuplicadoVieneEnGetNextException() {
+        SQLException lote = new SQLException("Batch entry 0 was aborted", "XX000");
+        lote.setNextException(new SQLException("duplicado", "23505"));
+
+        assertEquals(409, manejador.toResponse(new PersistenceException(lote)).getStatus());
+    }
+
+    @Test
+    void toResponse_deberiaSeguirRetornando500_paraOtrosErroresDeBase() {
+        SQLException claveForanea = new SQLException("viola la llave foránea", "23503");
+
+        Response respuesta = manejador.toResponse(new PersistenceException(claveForanea));
+
+        assertEquals(500, respuesta.getStatus());
+        assertEquals(MENSAJE_ERROR_INTERNO, ((RespuestaApi<?>) respuesta.getEntity()).mensaje());
     }
 
     private void assertCuerpo(Response respuesta, String mensajeEsperado, int cantidadErrores) {

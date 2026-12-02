@@ -6,6 +6,7 @@ import com.saolan.soem.compartido.dto.ComboDTO;
 import com.saolan.soem.compartido.dto.Paginacion;
 import com.saolan.soem.compartido.dto.ParametrosBusqueda;
 import com.saolan.soem.compartido.dto.RespuestaApi;
+import com.saolan.soem.compartido.excepcion.MensajesValidacion;
 import com.saolan.soem.compartido.seguridad.Accion;
 import com.saolan.soem.compartido.seguridad.RequierePermiso;
 import com.saolan.soem.configuracion.dto.CertEmisDTO;
@@ -14,6 +15,7 @@ import com.saolan.soem.configuracion.servicio.CertEmisServicio;
 
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.DefaultValue;
@@ -82,7 +84,7 @@ public class CertEmisControlador {
 
     @POST
     @RequierePermiso(recurso = RECURSO, accion = Accion.CREAR)
-    public Response crear(@Valid CertEmisDTO certEmisDTO) {
+    public Response crear(@NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid CertEmisDTO certEmisDTO) {
         CertEmisDTO creado = certEmisServicio.crear(certEmisDTO);
         return Response.status(Response.Status.CREATED)
                 .entity(RespuestaApi.exito(creado, "Certificado emisor creado correctamente"))
@@ -92,7 +94,7 @@ public class CertEmisControlador {
     @PUT
     @Path("/{id}")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response modificar(@PathParam("id") Integer id, @Valid CertEmisDTO certEmisDTO) {
+    public Response modificar(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid CertEmisDTO certEmisDTO) {
         CertEmisDTO modificado = certEmisServicio.modificar(id, certEmisDTO);
         return Response.ok(RespuestaApi.exito(modificado, "Certificado emisor modificado correctamente")).build();
     }

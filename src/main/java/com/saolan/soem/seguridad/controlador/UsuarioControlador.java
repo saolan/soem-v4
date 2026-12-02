@@ -6,6 +6,7 @@ import com.saolan.soem.compartido.dto.ComboDTO;
 import com.saolan.soem.compartido.dto.Paginacion;
 import com.saolan.soem.compartido.dto.ParametrosBusqueda;
 import com.saolan.soem.compartido.dto.RespuestaApi;
+import com.saolan.soem.compartido.excepcion.MensajesValidacion;
 import com.saolan.soem.compartido.seguridad.Accion;
 import com.saolan.soem.compartido.seguridad.RequierePermiso;
 import com.saolan.soem.seguridad.dto.UsuarioCreacionDTO;
@@ -15,6 +16,7 @@ import com.saolan.soem.seguridad.servicio.UsuarioServicio;
 
 import jakarta.inject.Inject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.DefaultValue;
@@ -85,7 +87,7 @@ public class UsuarioControlador {
 
     @POST
     @RequierePermiso(recurso = RECURSO, accion = Accion.CREAR)
-    public Response crear(@Valid UsuarioCreacionDTO usuarioCreacionDTO) {
+    public Response crear(@NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid UsuarioCreacionDTO usuarioCreacionDTO) {
         UsuarioDTO creado = usuarioServicio.crear(usuarioCreacionDTO);
         return Response.status(Response.Status.CREATED)
                 .entity(RespuestaApi.exito(creado, "Usuario creado correctamente"))
@@ -95,7 +97,7 @@ public class UsuarioControlador {
     @PUT
     @Path("/{id}")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response modificar(@PathParam("id") Integer id, @Valid UsuarioDTO usuarioDTO) {
+    public Response modificar(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid UsuarioDTO usuarioDTO) {
         UsuarioDTO modificado = usuarioServicio.modificar(id, usuarioDTO);
         return Response.ok(RespuestaApi.exito(modificado, "Usuario modificado correctamente")).build();
     }
@@ -111,7 +113,7 @@ public class UsuarioControlador {
     @PUT
     @Path("/{id}/roles")
     @RequierePermiso(recurso = RECURSO, accion = Accion.MODIFICAR)
-    public Response reemplazarRoles(@PathParam("id") Integer id, @Valid List<Integer> rolIds) {
+    public Response reemplazarRoles(@PathParam("id") Integer id, @NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid List<Integer> rolIds) {
         usuarioServicio.reemplazarRoles(id, rolIds);
         return Response.ok(RespuestaApi.<Void>exito(null, "Roles del usuario actualizados correctamente")).build();
     }
