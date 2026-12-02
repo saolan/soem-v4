@@ -2,11 +2,13 @@ package com.saolan.soem.configuracion.repositorio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
@@ -111,6 +113,16 @@ class CertEmisRepositorioIT {
 
         assertTrue(certEmisRepositorio.buscarPorDescri(descriEnMayusculas, null).isPresent());
         assertFalse(certEmisRepositorio.buscarPorDescri(descriEnMayusculas, certEmis.getCertEmisId()).isPresent());
+    }
+
+    /** V13 (uq_cert_emis_descri_sin_mayusculas): la base rechaza el duplicado aunque la aplicacion no lo valide. */
+    @Test
+    void persistir_deberiaFallar_cuandoDescriSeRepiteConOtrasMayusculas() {
+        CertEmis existente = crear(nuevoCertEmis(true));
+        CertEmis duplicado = nuevoCertEmis(true);
+        duplicado.setDescri(existente.getDescri().toUpperCase(Locale.ROOT));
+
+        assertThrows(IllegalStateException.class, () -> crear(duplicado));
     }
 
     @Test

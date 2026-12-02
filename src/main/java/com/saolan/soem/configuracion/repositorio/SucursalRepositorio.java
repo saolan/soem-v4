@@ -31,7 +31,7 @@ import jakarta.persistence.criteria.Root;
  * Acceso a datos de {@link Sucursal} mediante Criteria API: busqueda
  * paginada/filtrada, combo de solo lectura y las consultas auxiliares que
  * necesita {@code SucursalServicio} para sus reglas de negocio (unicidad de
- * codigo/descri sin distinguir mayusculas y de ruc).
+ * codigo/descri sin distinguir mayusculas).
  */
 @ApplicationScoped
 public class SucursalRepositorio {
@@ -61,21 +61,7 @@ public class SucursalRepositorio {
         return buscarPorCampoSinMayusculas("descri", descri, idExcluido);
     }
 
-    /** Comparacion exacta: el RUC solo admite digitos, ignorar mayusculas no aporta. */
-    public Optional<Sucursal> buscarPorRuc(String ruc, Integer idExcluido) {
-        CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
-        CriteriaQuery<Sucursal> query = criteriaBuilder.createQuery(Sucursal.class);
-        Root<Sucursal> raiz = query.from(Sucursal.class);
-
-        List<Predicate> predicados = new ArrayList<>();
-        predicados.add(criteriaBuilder.equal(raiz.get("ruc"), ruc));
-        agregarExclusionId(criteriaBuilder, raiz, idExcluido, predicados);
-
-        query.where(predicados.toArray(new Predicate[0]));
-        return entityManager.createQuery(query).setMaxResults(1).getResultStream().findFirst();
-    }
-
-	public List<Sucursal> buscarPaginado(SucursalFiltroDTO filtro, ParametrosBusqueda parametrosBusqueda) {
+    public List<Sucursal> buscarPaginado(SucursalFiltroDTO filtro, ParametrosBusqueda parametrosBusqueda) {
         CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
         CriteriaQuery<Sucursal> query = criteriaBuilder.createQuery(Sucursal.class);
         Root<Sucursal> raiz = query.from(Sucursal.class);

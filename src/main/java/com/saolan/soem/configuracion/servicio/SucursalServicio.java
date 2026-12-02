@@ -37,7 +37,8 @@ import jakarta.transaction.Transactional;
 /**
  * Reglas de negocio del agregado {@link Sucursal}: unicidad de
  * {@code codigo}/{@code descri} (sin distinguir mayusculas ni espacios en los
- * extremos) y de {@code ruc}, {@code estado} gestionado solo por
+ * extremos); el {@code ruc} puede repetirse, porque varios establecimientos
+ * de una misma empresa comparten RUC. {@code estado} gestionado solo por
  * {@link #eliminar(Integer)} y {@link #activar(Integer)} (nunca desde el
  * DTO, para que {@code modificar} no equivalga a {@code eliminar}) y las
  * composiciones con {@link SucuCertEmis} (1:1), {@link SucuBode} (1:N) y
@@ -90,7 +91,7 @@ public class SucursalServicio {
     public SucursalDTO crear(SucursalDTO sucursalDTO) {
         String codigo = sucursalDTO.codigo().strip();
         String descri = sucursalDTO.descri().strip();
-        validarUnicidad(codigo, descri, sucursalDTO.ruc(), null);
+        validarUnicidad(codigo, descri, null);
 
         Sucursal sucursal = sucursalMapeador.aSucursal(sucursalDTO);
         asignarIdentificadores(sucursal, codigo, descri);
@@ -104,7 +105,7 @@ public class SucursalServicio {
         Sucursal sucursal = obtenerOFallar(sucursalId);
         String codigo = sucursalDTO.codigo().strip();
         String descri = sucursalDTO.descri().strip();
-        validarUnicidad(codigo, descri, sucursalDTO.ruc(), sucursalId);
+        validarUnicidad(codigo, descri, sucursalId);
 
         sucursalMapeador.actualizarEntidadDesdeDto(sucursalDTO, sucursal);
         asignarIdentificadores(sucursal, codigo, descri);
@@ -136,17 +137,14 @@ public class SucursalServicio {
         sucursal.setDescri(descri);
     }
 
-    /** Codigo y descripcion se comparan sin distinguir mayusculas; el RUC, exacto. */
-    private void validarUnicidad(String codigo, String descri, String ruc, Integer idExcluido) {
+    /** Codigo y descripcion se comparan sin distinguir mayusculas. */
+    private void validarUnicidad(String codigo, String descri, Integer idExcluido) {
         List<ErrorCampo> errores = new ArrayList<>();
         if (sucursalRepositorio.buscarPorCodigo(codigo, idExcluido).isPresent()) {
             errores.add(new ErrorCampo("codigo", "Ya existe una sucursal con este código"));
         }
         if (sucursalRepositorio.buscarPorDescri(descri, idExcluido).isPresent()) {
             errores.add(new ErrorCampo("descri", "Ya existe una sucursal con esta descripción"));
-        }
-        if (sucursalRepositorio.buscarPorRuc(ruc, idExcluido).isPresent()) {
-            errores.add(new ErrorCampo("ruc", "Ya existe una sucursal con este RUC"));
         }
         if (!errores.isEmpty()) {
             throw new ExcepcionConflicto("La sucursal entra en conflicto con datos existentes", errores);

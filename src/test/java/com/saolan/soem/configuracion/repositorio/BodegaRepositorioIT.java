@@ -2,6 +2,7 @@ package com.saolan.soem.configuracion.repositorio;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
@@ -107,6 +108,24 @@ class BodegaRepositorioIT {
 
         assertTrue(bodegaRepositorio.buscarPorDescri(descriEnMayusculas, null).isPresent());
         assertFalse(bodegaRepositorio.buscarPorDescri(descriEnMayusculas, bodega.getBodegaId()).isPresent());
+    }
+
+    /** V13 (uq_bodega_descri_sin_mayusculas): la base rechaza el duplicado aunque la aplicacion no lo valide. */
+    @Test
+    void persistir_deberiaFallar_cuandoDescriSeRepiteConOtrasMayusculas() {
+        Bodega existente = crear(nuevaBodega(true));
+        Bodega duplicada = nuevaBodega(true);
+        duplicada.setDescri(existente.getDescri().toUpperCase(Locale.ROOT));
+
+        assertThrows(IllegalStateException.class, () -> crear(duplicada));
+    }
+
+    /** V13 (uq_sucu_bode_sucursal_bodega): una bodega no se asigna dos veces a la misma sucursal. */
+    @Test
+    void persistir_deberiaFallar_cuandoLaBodegaSeAsignaDosVecesALaMismaSucursal() {
+        Bodega bodega = crear(nuevaBodega(true));
+
+        assertThrows(IllegalStateException.class, () -> crearSucursalConBodegas(bodega, bodega));
     }
 
     @Test
