@@ -21,7 +21,8 @@ public interface BodegaMapeador {
 
     BodegaDTO aBodegaDTO(Bodega bodega);
 
-    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    // PUT reemplaza el registro: un campo opcional en null se vacia (ver AGENTS.md, MAPSTRUCT).
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
     @Mapping(target = "bodegaId", ignore = true)
     void actualizarEntidadDesdeDto(BodegaDTO bodegaDTO, @MappingTarget Bodega bodega);
 }

@@ -21,7 +21,8 @@ public interface ParametroMapeador {
 
     ParametroDTO aParametroDTO(Parametro parametro);
 
-    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    // PUT reemplaza el registro: un campo opcional en null se vacia (ver AGENTS.md, MAPSTRUCT).
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
     @Mapping(target = "parametroId", ignore = true)
     void actualizarEntidadDesdeDto(ParametroDTO parametroDTO, @MappingTarget Parametro parametro);
 }

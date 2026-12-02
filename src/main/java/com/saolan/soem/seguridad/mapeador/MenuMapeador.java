@@ -12,9 +12,8 @@ import com.saolan.soem.seguridad.modelo.Menu;
 /**
  * Mapeo entidad/DTO de {@link Menu}. {@code menuSupe} y {@code paginaRuta}
  * no se copian desde el DTO: ambos los asigna {@code MenuServicio} tras
- * validar la jerarquia y la ruta, y en un PUT un {@code null} en ellos es un
- * valor real (mover a raiz, grupo sin ruta) que la estrategia
- * {@code IGNORE} de las actualizaciones parciales descartaria.
+ * validar la jerarquia y la ruta; un {@code null} en ellos es un valor real
+ * (mover a raiz, grupo sin ruta).
  */
 @Mapper(componentModel = "cdi")
 public interface MenuMapeador {
@@ -27,7 +26,8 @@ public interface MenuMapeador {
     @Mapping(target = "menuSupeId", source = "menuSupe.menuId")
     MenuDTO aMenuDTO(Menu menu);
 
-    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
+    // PUT reemplaza el registro: un campo opcional en null se vacia (ver AGENTS.md, MAPSTRUCT).
+    @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
     @Mapping(target = "menuId", ignore = true)
     @Mapping(target = "menuSupe", ignore = true)
     @Mapping(target = "paginaRuta", ignore = true)
