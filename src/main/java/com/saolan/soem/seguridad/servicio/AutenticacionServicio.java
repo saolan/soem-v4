@@ -163,7 +163,7 @@ public class AutenticacionServicio {
     @Transactional
     public void logout(String refreshTokenCrudo) {
         String hash = tokenServicio.hashearRefreshToken(refreshTokenCrudo);
-        refreshTokenRepositorio.buscarPorHash(hash)
+        refreshTokenRepositorio.buscarPorHashParaActualizar(hash)
                 .filter(token -> !Boolean.TRUE.equals(token.getRevocado()))
                 .ifPresent(token -> revocar(token, MOTIVO_LOGOUT));
     }
@@ -227,10 +227,14 @@ public class AutenticacionServicio {
      * {@code soem.jwt.refresh-token.gracia-reuso-segundos} se rechaza sin
      * revocar nada, porque lo habitual es una carrera legitima (dos pestanas
      * o una recarga durante la renovacion) y no un robo.
+     * <p>
+     * La fila queda bloqueada hasta el fin de la transaccion: una renovacion
+     * simultanea con la misma cookie espera, ve el token ya rotado y cae en
+     * ese margen de gracia, en lugar de emitir una segunda sesion.
      */
     private RefreshToken validarRefreshVigente(String refreshTokenCrudo, String ipOrigen) {
         String hash = tokenServicio.hashearRefreshToken(refreshTokenCrudo);
-        RefreshToken tokenActual = refreshTokenRepositorio.buscarPorHash(hash)
+        RefreshToken tokenActual = refreshTokenRepositorio.buscarPorHashParaActualizar(hash)
                 .orElseThrow(() -> new ExcepcionNoAutenticado(MENSAJE_SESION_INVALIDA));
 
         if (Boolean.TRUE.equals(tokenActual.getRevocado()) && esRotacionReciente(tokenActual)) {
@@ -267,7 +271,7 @@ public class AutenticacionServicio {
             return Optional.empty();
         }
         OffsetDateTime ahora = OffsetDateTime.now();
-        return refreshTokenRepositorio.buscarPorHash(tokenServicio.hashearRefreshToken(refreshTokenCrudo))
+        return refreshTokenRepositorio.buscarPorHashParaActualizar(tokenServicio.hashearRefreshToken(refreshTokenCrudo))
                 .filter(token -> !Boolean.TRUE.equals(token.getRevocado()))
                 .filter(token -> token.getFechaHoraExpira().isAfter(ahora))
                 .filter(token -> token.getUsuario().getPersonaId().equals(personaId));
