@@ -242,7 +242,7 @@ class AutenticacionServicioTest {
         Sucursal sucursalPrevia = nuevaSucursal(10);
         RefreshToken tokenActual = nuevoRefreshToken(usuario, sucursalPrevia, false, OffsetDateTime.now().plusDays(1));
         when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-actual");
-        when(refreshTokenRepositorio.buscarPorHash("hash-actual")).thenReturn(Optional.of(tokenActual));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-actual")).thenReturn(Optional.of(tokenActual));
         when(rolSucuRepositorio.resolverSucursalesAccesibles(1)).thenReturn(List.of(sucursalPrevia));
         when(rolPermRepositorio.resolverPermisosDePersona(1)).thenReturn(Set.of("sucursales:buscar"));
         when(tokenServicio.emitirAccessToken(any(), any(), any(), anyBoolean())).thenReturn("nuevo-access-token");
@@ -268,7 +268,7 @@ class AutenticacionServicioTest {
     @Test
     void refrescar_deberiaLanzarNoAutenticado_cuandoElTokenNoExiste() {
         when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-inexistente");
-        when(refreshTokenRepositorio.buscarPorHash("hash-inexistente")).thenReturn(Optional.empty());
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-inexistente")).thenReturn(Optional.empty());
 
         assertThrows(ExcepcionNoAutenticado.class, () -> autenticacionServicio.refrescar("token-crudo", null, null));
     }
@@ -280,7 +280,7 @@ class AutenticacionServicioTest {
         RefreshToken vigente1 = nuevoRefreshToken(usuario, null, false, OffsetDateTime.now().plusDays(1));
         RefreshToken vigente2 = nuevoRefreshToken(usuario, null, false, OffsetDateTime.now().plusDays(1));
         when(tokenServicio.hashearRefreshToken("token-robado")).thenReturn("hash-revocado");
-        when(refreshTokenRepositorio.buscarPorHash("hash-revocado")).thenReturn(Optional.of(tokenActual));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-revocado")).thenReturn(Optional.of(tokenActual));
         when(refreshTokenRepositorio.buscarVigentesDePersona(1)).thenReturn(List.of(vigente1, vigente2));
 
         assertThrows(ExcepcionNoAutenticado.class, () -> autenticacionServicio.refrescar("token-robado", null, null));
@@ -296,7 +296,7 @@ class AutenticacionServicioTest {
         PersUsua usuario = nuevoUsuario(1, "usuario.test", "hash", true);
         RefreshToken tokenActual = nuevoRefreshToken(usuario, null, false, OffsetDateTime.now().minusDays(1));
         when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-expirado");
-        when(refreshTokenRepositorio.buscarPorHash("hash-expirado")).thenReturn(Optional.of(tokenActual));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-expirado")).thenReturn(Optional.of(tokenActual));
 
         assertThrows(ExcepcionNoAutenticado.class, () -> autenticacionServicio.refrescar("token-crudo", null, null));
     }
@@ -308,7 +308,7 @@ class AutenticacionServicioTest {
         RefreshToken tokenActual = nuevoRefreshToken(usuario, null, false, OffsetDateTime.now().minusSeconds(1));
         tokenActual.setFechaHoraEmision(OffsetDateTime.now().minusMinutes(INACTIVIDAD_REFRESH_MINUTOS).minusSeconds(1));
         when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-inactivo");
-        when(refreshTokenRepositorio.buscarPorHash("hash-inactivo")).thenReturn(Optional.of(tokenActual));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-inactivo")).thenReturn(Optional.of(tokenActual));
 
         assertThrows(ExcepcionNoAutenticado.class, () -> autenticacionServicio.refrescar("token-crudo", null, null));
         assertFalse(tokenActual.getRevocado());
@@ -324,7 +324,7 @@ class AutenticacionServicioTest {
         tokenRotado.setMotivoRevocacion("rotacion");
         tokenRotado.setFechaHoraRevocado(OffsetDateTime.now().minusSeconds(5));
         when(tokenServicio.hashearRefreshToken("token-recien-rotado")).thenReturn("hash-rotado");
-        when(refreshTokenRepositorio.buscarPorHash("hash-rotado")).thenReturn(Optional.of(tokenRotado));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-rotado")).thenReturn(Optional.of(tokenRotado));
 
         assertThrows(ExcepcionNoAutenticado.class,
                 () -> autenticacionServicio.refrescar("token-recien-rotado", null, null));
@@ -341,7 +341,7 @@ class AutenticacionServicioTest {
         tokenRotado.setFechaHoraRevocado(OffsetDateTime.now().minusSeconds(31));
         RefreshToken vigente = nuevoRefreshToken(usuario, null, false, OffsetDateTime.now().plusMinutes(30));
         when(tokenServicio.hashearRefreshToken("token-viejo")).thenReturn("hash-rotado");
-        when(refreshTokenRepositorio.buscarPorHash("hash-rotado")).thenReturn(Optional.of(tokenRotado));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-rotado")).thenReturn(Optional.of(tokenRotado));
         when(refreshTokenRepositorio.buscarVigentesDePersona(1)).thenReturn(List.of(vigente));
 
         assertThrows(ExcepcionNoAutenticado.class, () -> autenticacionServicio.refrescar("token-viejo", null, null));
@@ -358,7 +358,7 @@ class AutenticacionServicioTest {
         tokenCerrado.setMotivoRevocacion("logout");
         tokenCerrado.setFechaHoraRevocado(OffsetDateTime.now().minusSeconds(5));
         when(tokenServicio.hashearRefreshToken("token-cerrado")).thenReturn("hash-cerrado");
-        when(refreshTokenRepositorio.buscarPorHash("hash-cerrado")).thenReturn(Optional.of(tokenCerrado));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-cerrado")).thenReturn(Optional.of(tokenCerrado));
         when(refreshTokenRepositorio.buscarVigentesDePersona(1)).thenReturn(List.of());
 
         assertThrows(ExcepcionNoAutenticado.class, () -> autenticacionServicio.refrescar("token-cerrado", null, null));
@@ -370,7 +370,7 @@ class AutenticacionServicioTest {
         PersUsua usuario = nuevoUsuario(1, "usuario.test", "hash", false);
         RefreshToken tokenActual = nuevoRefreshToken(usuario, null, false, OffsetDateTime.now().plusDays(1));
         when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-actual");
-        when(refreshTokenRepositorio.buscarPorHash("hash-actual")).thenReturn(Optional.of(tokenActual));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-actual")).thenReturn(Optional.of(tokenActual));
 
         assertThrows(ExcepcionNoAutenticado.class, () -> autenticacionServicio.refrescar("token-crudo", null, null));
     }
@@ -382,7 +382,7 @@ class AutenticacionServicioTest {
         Sucursal sucursalNueva = nuevaSucursal(20);
         RefreshToken tokenActual = nuevoRefreshToken(usuario, sucursalPrevia, false, OffsetDateTime.now().plusDays(1));
         when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-actual");
-        when(refreshTokenRepositorio.buscarPorHash("hash-actual")).thenReturn(Optional.of(tokenActual));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-actual")).thenReturn(Optional.of(tokenActual));
         when(rolSucuRepositorio.resolverSucursalesAccesibles(1)).thenReturn(List.of(sucursalNueva));
         when(rolPermRepositorio.resolverPermisosDePersona(1)).thenReturn(Set.of());
         when(tokenServicio.emitirAccessToken(any(), any(), any(), anyBoolean())).thenReturn("access-token");
@@ -409,7 +409,7 @@ class AutenticacionServicioTest {
             clearInvocations(refreshTokenRepositorio);
             RefreshToken tokenActual = nuevoRefreshToken(usuario, sucursalPrevia, false, OffsetDateTime.now().plusMinutes(30));
             when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-actual");
-            when(refreshTokenRepositorio.buscarPorHash("hash-actual")).thenReturn(Optional.of(tokenActual));
+            when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-actual")).thenReturn(Optional.of(tokenActual));
             when(rolSucuRepositorio.resolverSucursalesAccesibles(1)).thenReturn(List.of(nuevaSucursal(10), nuevaSucursal(20)));
             when(tokenServicio.emitirAccessToken(any(), eq(Set.of()), isNull(), eq(false))).thenReturn("access-token");
             when(tokenServicio.generarRefreshTokenCrudo()).thenReturn("refresh-crudo");
@@ -450,7 +450,7 @@ class AutenticacionServicioTest {
         PersUsua usuario = nuevoUsuario(1, "usuario.test", "hash", true);
         RefreshToken token = nuevoRefreshToken(usuario, null, false, OffsetDateTime.now().plusDays(1));
         when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-actual");
-        when(refreshTokenRepositorio.buscarPorHash("hash-actual")).thenReturn(Optional.of(token));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-actual")).thenReturn(Optional.of(token));
 
         autenticacionServicio.logout("token-crudo");
 
@@ -461,7 +461,7 @@ class AutenticacionServicioTest {
     @Test
     void logout_noDeberiaFallar_cuandoElTokenNoExiste() {
         when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-inexistente");
-        when(refreshTokenRepositorio.buscarPorHash("hash-inexistente")).thenReturn(Optional.empty());
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-inexistente")).thenReturn(Optional.empty());
 
         autenticacionServicio.logout("token-crudo");
     }
@@ -475,7 +475,7 @@ class AutenticacionServicioTest {
         Sucursal sucursalNueva = nuevaSucursal(20);
         RefreshToken tokenActual = nuevoRefreshToken(usuario, sucursalPrevia, false, OffsetDateTime.now().plusDays(1));
         when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-actual");
-        when(refreshTokenRepositorio.buscarPorHash("hash-actual")).thenReturn(Optional.of(tokenActual));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-actual")).thenReturn(Optional.of(tokenActual));
         when(rolSucuRepositorio.resolverSucursalesAccesibles(1)).thenReturn(List.of(sucursalPrevia, sucursalNueva));
         when(rolPermRepositorio.resolverPermisosDePersona(1)).thenReturn(Set.of("caja-crud:buscar"));
         when(tokenServicio.emitirAccessToken(any(), any(), eq(20), eq(false))).thenReturn("access-token");
@@ -505,7 +505,7 @@ class AutenticacionServicioTest {
         PersUsua usuario = nuevoUsuario(1, "usuario.test", "hash", true);
         RefreshToken tokenPendiente = nuevoRefreshToken(usuario, null, false, OffsetDateTime.now().plusMinutes(30));
         when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-actual");
-        when(refreshTokenRepositorio.buscarPorHash("hash-actual")).thenReturn(Optional.of(tokenPendiente));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-actual")).thenReturn(Optional.of(tokenPendiente));
         when(rolSucuRepositorio.resolverSucursalesAccesibles(1)).thenReturn(List.of(nuevaSucursal(10), nuevaSucursal(20)));
         when(rolPermRepositorio.resolverPermisosDePersona(1)).thenReturn(Set.of("caja-crud:buscar"));
         when(tokenServicio.emitirAccessToken(any(), eq(Set.of("caja-crud:buscar")), eq(20), eq(false))).thenReturn("access-token");
@@ -529,7 +529,7 @@ class AutenticacionServicioTest {
         PersUsua otroUsuario = nuevoUsuario(2, "otro.usuario", "hash", true);
         RefreshToken tokenAjeno = nuevoRefreshToken(otroUsuario, null, false, OffsetDateTime.now().plusDays(1));
         when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-ajeno");
-        when(refreshTokenRepositorio.buscarPorHash("hash-ajeno")).thenReturn(Optional.of(tokenAjeno));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-ajeno")).thenReturn(Optional.of(tokenAjeno));
 
         assertThrows(ExcepcionNoAutenticado.class,
                 () -> autenticacionServicio.cambiarSucursal(1, "token-crudo", 20, null, null));
@@ -542,7 +542,7 @@ class AutenticacionServicioTest {
         PersUsua usuario = nuevoUsuario(1, "usuario.test", "hash", true);
         RefreshToken tokenActual = nuevoRefreshToken(usuario, nuevaSucursal(10), false, OffsetDateTime.now().plusDays(1));
         when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-actual");
-        when(refreshTokenRepositorio.buscarPorHash("hash-actual")).thenReturn(Optional.of(tokenActual));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-actual")).thenReturn(Optional.of(tokenActual));
         when(rolSucuRepositorio.resolverSucursalesAccesibles(1)).thenReturn(List.of(nuevaSucursal(10)));
 
         ExcepcionValidacion excepcion = assertThrows(ExcepcionValidacion.class,
@@ -557,7 +557,7 @@ class AutenticacionServicioTest {
         usuario.setCaducaClav(Boolean.TRUE);
         RefreshToken tokenActual = nuevoRefreshToken(usuario, nuevaSucursal(10), false, OffsetDateTime.now().plusDays(1));
         when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-actual");
-        when(refreshTokenRepositorio.buscarPorHash("hash-actual")).thenReturn(Optional.of(tokenActual));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-actual")).thenReturn(Optional.of(tokenActual));
 
         assertThrows(ExcepcionNegocio.class,
                 () -> autenticacionServicio.cambiarSucursal(1, "token-crudo", 10, null, null));
@@ -596,7 +596,7 @@ class AutenticacionServicioTest {
         when(claveServicio.verificar("clave-actual", "hash-viejo")).thenReturn(true);
         when(claveServicio.hashear("clave-nueva-segura")).thenReturn("hash-nuevo");
         when(tokenServicio.hashearRefreshToken("token-crudo")).thenReturn("hash-actual");
-        when(refreshTokenRepositorio.buscarPorHash("hash-actual")).thenReturn(Optional.of(sesionActual));
+        when(refreshTokenRepositorio.buscarPorHashParaActualizar("hash-actual")).thenReturn(Optional.of(sesionActual));
         when(refreshTokenRepositorio.buscarVigentesDePersona(1)).thenReturn(List.of(sesionActual));
         when(rolSucuRepositorio.resolverSucursalesAccesibles(1)).thenReturn(List.of(sucursal));
         when(rolPermRepositorio.resolverPermisosDePersona(1)).thenReturn(Set.of("caja-crud:buscar"));

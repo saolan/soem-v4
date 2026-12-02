@@ -8,6 +8,7 @@ import com.saolan.soem.seguridad.modelo.RefreshToken;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaDelete;
@@ -33,13 +34,24 @@ public class RefreshTokenRepositorio {
         entityManager.persist(refreshToken);
     }
 
-    public Optional<RefreshToken> buscarPorHash(String tokenHash) {
+    /**
+     * Busca el token de la cookie y bloquea su fila ({@code SELECT ... FOR UPDATE})
+     * hasta el fin de la transaccion, que debe estar activa. Serializa las
+     * operaciones sobre un mismo token: si dos renovaciones llegan a la vez,
+     * la segunda espera a que la primera confirme y lee el token ya rotado, en
+     * lugar de rotarlo tambien y dejar dos sesiones vigentes.
+     */
+    public Optional<RefreshToken> buscarPorHashParaActualizar(String tokenHash) {
         CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
         CriteriaQuery<RefreshToken> query = criteriaBuilder.createQuery(RefreshToken.class);
         Root<RefreshToken> raiz = query.from(RefreshToken.class);
 
         query.where(criteriaBuilder.equal(raiz.get("tokenHash"), tokenHash));
-        return entityManager.createQuery(query).setMaxResults(1).getResultStream().findFirst();
+        return entityManager.createQuery(query)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .setMaxResults(1)
+                .getResultStream()
+                .findFirst();
     }
 
     /** Tokens vigentes (no revocados, no expirados) de una persona: usados para revocarlos todos ante un reuso detectado. */
