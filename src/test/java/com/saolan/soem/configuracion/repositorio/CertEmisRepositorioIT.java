@@ -69,7 +69,14 @@ class CertEmisRepositorioIT {
     @AfterEach
     void limpiar() {
         ejecutarEnTransaccion(() -> {
-            // Primero las sucursales: su orphanRemoval borra SUCU_CERT_EMIS, que referencia a CERT_EMIS.
+            // Primero SUCU_CERT_EMIS (referencia a SUCURSAL y a CERT_EMIS), luego las sucursales.
+            for (Integer id : idsSucursalesCreadas) {
+                SucuCertEmis certificado = entityManager.find(SucuCertEmis.class, id);
+                if (certificado != null) {
+                    entityManager.remove(certificado);
+                }
+            }
+            entityManager.flush();
             for (Integer id : idsSucursalesCreadas) {
                 Sucursal sucursal = entityManager.find(Sucursal.class, id);
                 if (sucursal != null) {
@@ -178,9 +185,11 @@ class CertEmisRepositorioIT {
         certificado.setRuta("/certificados/prueba.p12");
         certificado.setDescri("Certificado de prueba");
         certificado.setClave("clave-prueba");
-        sucursal.setCertificadoEmisor(certificado);
 
-        ejecutarEnTransaccion(() -> entityManager.persist(sucursal));
+        ejecutarEnTransaccion(() -> {
+            entityManager.persist(sucursal);
+            entityManager.persist(certificado);
+        });
         idsSucursalesCreadas.add(sucursal.getSucursalId());
     }
 
