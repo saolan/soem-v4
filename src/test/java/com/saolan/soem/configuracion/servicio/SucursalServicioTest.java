@@ -18,6 +18,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -49,6 +50,7 @@ import com.saolan.soem.configuracion.modelo.Sucursal;
 import com.saolan.soem.configuracion.repositorio.BodegaRepositorio;
 import com.saolan.soem.configuracion.repositorio.CertEmisRepositorio;
 import com.saolan.soem.configuracion.repositorio.PrecioRepositorio;
+import com.saolan.soem.configuracion.repositorio.SucuCertEmisRepositorio;
 import com.saolan.soem.configuracion.repositorio.SucursalRepositorio;
 
 /**
@@ -66,6 +68,9 @@ class SucursalServicioTest {
 
     @Mock
     private CertEmisRepositorio certEmisRepositorio;
+
+    @Mock
+    private SucuCertEmisRepositorio sucuCertEmisRepositorio;
 
     @Mock
     private BodegaRepositorio bodegaRepositorio;
@@ -406,7 +411,7 @@ class SucursalServicioTest {
     void obtenerCertificadoEmisor_deberiaRetornarDTOSinClave_cuandoTieneCertificado() {
         Sucursal sucursal = crearSucursalEntidad(1, "S001", "1234567890001", false, true);
         SucuCertEmis certificado = crearCertificadoEntidad(sucursal, crearCertEmisEntidad(10, true), "clave-secreta");
-        sucursal.setCertificadoEmisor(certificado);
+        when(sucuCertEmisRepositorio.buscarPorSucursal(1)).thenReturn(Optional.of(certificado));
         when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(sucursal));
 
         SucuCertEmisDTO resultado = sucursalServicio.obtenerCertificadoEmisor(1);
@@ -426,8 +431,10 @@ class SucursalServicioTest {
         SucuCertEmisDTO resultado = sucursalServicio.guardarCertificadoEmisor(1, dto);
 
         assertEquals("ruta-nueva", resultado.ruta());
-        assertEquals(sucursal, sucursal.getCertificadoEmisor().getSucursal());
-        assertEquals("clave-nueva", sucursal.getCertificadoEmisor().getClave());
+        ArgumentCaptor<SucuCertEmis> creado = ArgumentCaptor.forClass(SucuCertEmis.class);
+        verify(sucuCertEmisRepositorio).crear(creado.capture());
+        assertEquals(sucursal, creado.getValue().getSucursal());
+        assertEquals("clave-nueva", creado.getValue().getClave());
     }
 
     @Test
@@ -449,15 +456,15 @@ class SucursalServicioTest {
         Sucursal sucursal = crearSucursalEntidad(1, "S001", "1234567890001", false, true);
         CertEmis certEmisActivo = crearCertEmisEntidad(10, true);
         SucuCertEmis certificadoExistente = crearCertificadoEntidad(sucursal, certEmisActivo, "clave-existente");
-        sucursal.setCertificadoEmisor(certificadoExistente);
+        when(sucuCertEmisRepositorio.buscarPorSucursal(1)).thenReturn(Optional.of(certificadoExistente));
         SucuCertEmisDTO dto = new SucuCertEmisDTO(10, "ruta-actualizada", "descripción actualizada", "");
         when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(sucursal));
         when(certEmisRepositorio.buscarPorId(10)).thenReturn(Optional.of(certEmisActivo));
 
         sucursalServicio.guardarCertificadoEmisor(1, dto);
 
-        assertEquals("clave-existente", sucursal.getCertificadoEmisor().getClave());
-        assertEquals("ruta-actualizada", sucursal.getCertificadoEmisor().getRuta());
+        assertEquals("clave-existente", certificadoExistente.getClave());
+        assertEquals("ruta-actualizada", certificadoExistente.getRuta());
     }
 
     @Test
@@ -490,12 +497,27 @@ class SucursalServicioTest {
     @Test
     void eliminarCertificadoEmisor_deberiaQuitarCertificado_cuandoExiste() {
         Sucursal sucursal = crearSucursalEntidad(1, "S001", "1234567890001", false, true);
-        sucursal.setCertificadoEmisor(crearCertificadoEntidad(sucursal, crearCertEmisEntidad(10, true), "clave"));
+        SucuCertEmis certificado = crearCertificadoEntidad(sucursal, crearCertEmisEntidad(10, true), "clave");
         when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(sucursal));
+        when(sucuCertEmisRepositorio.buscarPorSucursal(1)).thenReturn(Optional.of(certificado));
 
         sucursalServicio.eliminarCertificadoEmisor(1);
 
-        assertNull(sucursal.getCertificadoEmisor());
+        verify(sucuCertEmisRepositorio).eliminar(certificado);
+    }
+
+    @Test
+    void guardarCertificadoEmisor_noDeberiaPersistirDeNuevo_cuandoElCertificadoYaExiste() {
+        Sucursal sucursal = crearSucursalEntidad(1, "S001", "1234567890001", false, true);
+        CertEmis certEmisActivo = crearCertEmisEntidad(10, true);
+        SucuCertEmis existente = crearCertificadoEntidad(sucursal, certEmisActivo, "clave");
+        when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(sucursal));
+        when(sucuCertEmisRepositorio.buscarPorSucursal(1)).thenReturn(Optional.of(existente));
+        when(certEmisRepositorio.buscarPorId(10)).thenReturn(Optional.of(certEmisActivo));
+
+        sucursalServicio.guardarCertificadoEmisor(1, new SucuCertEmisDTO(10, "ruta", "descripción", ""));
+
+        verify(sucuCertEmisRepositorio, never()).crear(any());
     }
 
     @Test

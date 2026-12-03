@@ -28,6 +28,7 @@ import com.saolan.soem.configuracion.modelo.Sucursal;
 import com.saolan.soem.configuracion.repositorio.BodegaRepositorio;
 import com.saolan.soem.configuracion.repositorio.CertEmisRepositorio;
 import com.saolan.soem.configuracion.repositorio.PrecioRepositorio;
+import com.saolan.soem.configuracion.repositorio.SucuCertEmisRepositorio;
 import com.saolan.soem.configuracion.repositorio.SucursalRepositorio;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -56,6 +57,9 @@ public class SucursalServicio {
 
     @Inject
     private CertEmisRepositorio certEmisRepositorio;
+
+    @Inject
+    private SucuCertEmisRepositorio sucuCertEmisRepositorio;
 
     @Inject
     private BodegaRepositorio bodegaRepositorio;
@@ -156,11 +160,8 @@ public class SucursalServicio {
      * configuracion actual del certificado de firma electronica.
      */
     public SucuCertEmisDTO obtenerCertificadoEmisor(Integer sucursalId) {
-        SucuCertEmis certificado = obtenerOFallar(sucursalId).getCertificadoEmisor();
-        if (certificado == null) {
-            throw new ExcepcionNoEncontrado("La sucursal no tiene un certificado de firma electrónica configurado");
-        }
-        return sucuCertEmisMapeador.aSucuCertEmisDTO(certificado);
+        obtenerOFallar(sucursalId);
+        return sucuCertEmisMapeador.aSucuCertEmisDTO(obtenerCertificadoOFallar(sucursalId));
     }
 
     /**
@@ -173,11 +174,11 @@ public class SucursalServicio {
     public SucuCertEmisDTO guardarCertificadoEmisor(Integer sucursalId, SucuCertEmisDTO dto) {
         Sucursal sucursal = obtenerOFallar(sucursalId);
 
-        SucuCertEmis certificado = sucursal.getCertificadoEmisor();
-        if (certificado == null) {
+        SucuCertEmis certificado = sucuCertEmisRepositorio.buscarPorSucursal(sucursalId).orElse(null);
+        boolean esNuevo = certificado == null;
+        if (esNuevo) {
             certificado = new SucuCertEmis();
             certificado.setSucursal(sucursal);
-            sucursal.setCertificadoEmisor(certificado);
         }
 
         certificado.setRuta(dto.ruta());
@@ -190,22 +191,27 @@ public class SucursalServicio {
         }
 
         certificado.setCertEmis(resolverCertEmisActivo(dto.certEmisId()));
+        if (esNuevo) {
+            sucuCertEmisRepositorio.crear(certificado);
+        }
 
         return sucuCertEmisMapeador.aSucuCertEmisDTO(certificado);
     }
 
     /**
      * Sub-recurso {@code /sucursales/{id}/certificado-emision}: quita el
-     * certificado de la sucursal (el {@code orphanRemoval} de
-     * {@link Sucursal#getCertificadoEmisor()} borra la fila).
+     * certificado de la sucursal (borrado fisico de la composicion).
      */
     @Transactional
     public void eliminarCertificadoEmisor(Integer sucursalId) {
-        Sucursal sucursal = obtenerOFallar(sucursalId);
-        if (sucursal.getCertificadoEmisor() == null) {
-            throw new ExcepcionNoEncontrado("La sucursal no tiene un certificado de firma electrónica configurado");
-        }
-        sucursal.setCertificadoEmisor(null);
+        obtenerOFallar(sucursalId);
+        sucuCertEmisRepositorio.eliminar(obtenerCertificadoOFallar(sucursalId));
+    }
+
+    private SucuCertEmis obtenerCertificadoOFallar(Integer sucursalId) {
+        return sucuCertEmisRepositorio.buscarPorSucursal(sucursalId)
+                .orElseThrow(() -> new ExcepcionNoEncontrado(
+                        "La sucursal no tiene un certificado de firma electrónica configurado"));
     }
 
     /**

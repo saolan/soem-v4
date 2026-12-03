@@ -12,15 +12,19 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
 /**
  * Sucursal de la empresa. Raiz del agregado configuracion/sucursal; no
  * extiende {@code EntidadAuditable} porque la tabla no tiene columnas de
  * auditoria. Se da de baja logicamente mediante {@code estado}. Es duena de
- * las composiciones {@code certificadoEmisor} ({@link SucuCertEmis}, 1:1),
- * {@code bodegas} ({@link SucuBode}, 1:N) y {@code precios} ({@link SucuPrec}, 1:N).
+ * las composiciones {@code bodegas} ({@link SucuBode}, 1:N) y {@code precios}
+ * ({@link SucuPrec}, 1:N).
+ * <p>
+ * El certificado de firma ({@link SucuCertEmis}, 1:1 opcional) no se mapea
+ * aqui: desde este lado inverso Hibernate no puede cargarlo en forma perezosa
+ * y lanzaria un SELECT extra por cada sucursal. Se accede por
+ * {@code SucuCertEmisRepositorio}, con el mismo {@code sucursalId}.
  */
 @Entity
 @Table(name = "sucursal")
@@ -92,10 +96,6 @@ public class Sucursal implements Serializable {
 
     @Column(name = "estado", nullable = false)
     private Boolean estado;
-
-    /** Composicion 1:1 opcional: configuracion del certificado de firma electronica. */
-    @OneToOne(mappedBy = "sucursal", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY, optional = true)
-    private SucuCertEmis certificadoEmisor;
 
     /** Composicion 1:N: bodegas habilitadas para la sucursal (reemplazo en bloque desde {@code SucursalServicio}). */
     @OneToMany(mappedBy = "sucursal", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
@@ -271,14 +271,6 @@ public class Sucursal implements Serializable {
 
     public void setEstado(Boolean estado) {
         this.estado = estado;
-    }
-
-    public SucuCertEmis getCertificadoEmisor() {
-        return certificadoEmisor;
-    }
-
-    public void setCertificadoEmisor(SucuCertEmis certificadoEmisor) {
-        this.certificadoEmisor = certificadoEmisor;
     }
 
     public List<SucuBode> getBodegas() {
