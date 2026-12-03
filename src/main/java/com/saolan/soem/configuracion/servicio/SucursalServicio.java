@@ -119,7 +119,24 @@ public class SucursalServicio {
     @Transactional
     public void eliminar(Integer sucursalId) {
         Sucursal sucursal = obtenerOFallar(sucursalId);
+        validarQueQuedeOtraMatrizActiva(sucursal);
         sucursal.setEstado(Boolean.FALSE);
+    }
+
+    /**
+     * La empresa debe conservar al menos una matriz activa: no se puede
+     * desactivar la ultima. Las sucursales que no son matriz, o que ya estan
+     * inactivas, no se validan.
+     */
+    private void validarQueQuedeOtraMatrizActiva(Sucursal sucursal) {
+        if (!Boolean.TRUE.equals(sucursal.getMatriz()) || !Boolean.TRUE.equals(sucursal.getEstado())) {
+            return;
+        }
+        boolean quedaOtra = sucursalRepositorio.buscarIdsMatricesActivasParaActualizar().stream()
+                .anyMatch(id -> !id.equals(sucursal.getSucursalId()));
+        if (!quedaOtra) {
+            throw new ExcepcionConflicto("No se puede desactivar la última sucursal matriz activa");
+        }
     }
 
     /** Revierte el borrado logico; idempotente si ya estaba activa. */
