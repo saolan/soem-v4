@@ -33,6 +33,7 @@ import com.saolan.soem.configuracion.dto.CertEmisDTO;
 import com.saolan.soem.configuracion.dto.SucuCertEmisDTO;
 import com.saolan.soem.configuracion.dto.SucursalDTO;
 import com.saolan.soem.configuracion.modelo.CertEmis;
+import com.saolan.soem.configuracion.modelo.SucuCertEmis;
 import com.saolan.soem.configuracion.modelo.Sucursal;
 import com.saolan.soem.seguridad.dto.LoginRequestDTO;
 
@@ -106,7 +107,14 @@ class CertEmisControladorIT {
     void cerrarClienteYLimpiar() {
         try {
             ejecutarEnTransaccion(() -> {
-                // Primero las sucursales: su orphanRemoval borra SUCU_CERT_EMIS, que referencia a CERT_EMIS.
+                // Primero SUCU_CERT_EMIS (referencia a SUCURSAL y a CERT_EMIS), luego las sucursales.
+                for (Integer id : idsSucursalesCreadas) {
+                    SucuCertEmis certificado = entityManager.find(SucuCertEmis.class, id);
+                    if (certificado != null) {
+                        entityManager.remove(certificado);
+                    }
+                }
+                entityManager.flush();
                 for (Integer id : idsSucursalesCreadas) {
                     Sucursal sucursal = entityManager.find(Sucursal.class, id);
                     if (sucursal != null) {
