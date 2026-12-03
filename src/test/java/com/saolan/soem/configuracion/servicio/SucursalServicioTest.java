@@ -287,6 +287,50 @@ class SucursalServicioTest {
     }
 
     @Test
+    void eliminar_deberiaLanzarConflicto_cuandoEsLaUltimaMatrizActiva() {
+        Sucursal matriz = crearSucursalEntidad(1, "S001", "1234567890001", true, true);
+        when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(matriz));
+        when(sucursalRepositorio.buscarIdsMatricesActivasParaActualizar()).thenReturn(List.of(1));
+
+        ExcepcionConflicto excepcion = assertThrows(ExcepcionConflicto.class, () -> sucursalServicio.eliminar(1));
+
+        assertEquals("No se puede desactivar la última sucursal matriz activa", excepcion.getMessage());
+        assertTrue(matriz.getEstado());
+    }
+
+    @Test
+    void eliminar_deberiaDesactivarLaMatriz_cuandoQuedaOtraMatrizActiva() {
+        Sucursal matriz = crearSucursalEntidad(1, "S001", "1234567890001", true, true);
+        when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(matriz));
+        when(sucursalRepositorio.buscarIdsMatricesActivasParaActualizar()).thenReturn(List.of(1, 2));
+
+        sucursalServicio.eliminar(1);
+
+        assertFalse(matriz.getEstado());
+    }
+
+    @Test
+    void eliminar_noDeberiaConsultarMatrices_cuandoLaSucursalNoEsMatriz() {
+        Sucursal sucursal = crearSucursalEntidad(1, "S001", "1234567890001", false, true);
+        when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(sucursal));
+
+        sucursalServicio.eliminar(1);
+
+        verify(sucursalRepositorio, never()).buscarIdsMatricesActivasParaActualizar();
+    }
+
+    @Test
+    void eliminar_deberiaSerIdempotente_cuandoLaMatrizYaEstaInactiva() {
+        Sucursal matrizInactiva = crearSucursalEntidad(1, "S001", "1234567890001", true, false);
+        when(sucursalRepositorio.buscarPorId(1)).thenReturn(Optional.of(matrizInactiva));
+
+        sucursalServicio.eliminar(1);
+
+        verify(sucursalRepositorio, never()).buscarIdsMatricesActivasParaActualizar();
+        assertFalse(matrizInactiva.getEstado());
+    }
+
+    @Test
     void eliminar_deberiaLanzarNoEncontrado_cuandoNoExiste() {
         when(sucursalRepositorio.buscarPorId(99)).thenReturn(Optional.empty());
 

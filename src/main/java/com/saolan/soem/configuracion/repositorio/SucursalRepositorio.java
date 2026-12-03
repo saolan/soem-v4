@@ -19,6 +19,7 @@ import com.saolan.soem.configuracion.modelo.Sucursal;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -139,6 +140,25 @@ public class SucursalRepositorio {
         query.orderBy(criteriaBuilder.asc(precio.get("descri")));
 
         return entityManager.createQuery(query).getResultList();
+    }
+
+    /**
+     * Identificadores de las matrices activas, con sus filas bloqueadas
+     * ({@code SELECT ... FOR UPDATE}) hasta el fin de la transaccion, que debe
+     * estar activa. Serializa las desactivaciones: si dos usuarios desactivan
+     * a la vez las dos ultimas matrices, la segunda espera y ve que ya no
+     * queda otra.
+     */
+    public List<Integer> buscarIdsMatricesActivasParaActualizar() {
+        CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Sucursal> query = criteriaBuilder.createQuery(Sucursal.class);
+        Root<Sucursal> raiz = query.from(Sucursal.class);
+        query.where(criteriaBuilder.isTrue(raiz.get("matriz")), criteriaBuilder.isTrue(raiz.get("estado")));
+        return entityManager.createQuery(query)
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE)
+                .getResultStream()
+                .map(Sucursal::getSucursalId)
+                .toList();
     }
 
     /**
