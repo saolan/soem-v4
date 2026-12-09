@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -88,6 +90,25 @@ class BodegaServicioTest {
     }
 
     @Test
+    void crear_deberiaNacerActiva_aunqueElCuerpoEnvieEstadoFalse() {
+        when(bodegaRepositorio.buscarPorDescri("Bodega Norte", null)).thenReturn(Optional.empty());
+
+        BodegaDTO creada = bodegaServicio.crear(new BodegaDTO(null, "Bodega Norte", false));
+
+        assertTrue(creada.estado());
+    }
+
+    @Test
+    void crear_deberiaQuitarEspaciosDeLosExtremos_antesDeValidarYGuardar() {
+        when(bodegaRepositorio.buscarPorDescri("Bodega Norte", null)).thenReturn(Optional.empty());
+
+        BodegaDTO creada = bodegaServicio.crear(new BodegaDTO(null, "  Bodega Norte  ", null));
+
+        assertEquals("Bodega Norte", creada.descri());
+        verify(bodegaRepositorio).buscarPorDescri("Bodega Norte", null);
+    }
+
+    @Test
     void crear_deberiaLanzarConflicto_cuandoLaDescripcionExiste() {
         when(bodegaRepositorio.buscarPorDescri("Bodega No.1", null)).thenReturn(Optional.of(nuevaBodega(1, "Bodega No.1", true)));
 
@@ -106,44 +127,66 @@ class BodegaServicioTest {
         BodegaDTO modificada = bodegaServicio.modificar(1, new BodegaDTO(1, "Bodega Central", true));
 
         assertEquals("Bodega Central", modificada.descri());
-        verify(bodegaRepositorio, never()).contarSucursalesAsignadas(1);
     }
 
     @Test
-    void modificar_deberiaLanzarConflicto_cuandoSeDesactivaConSucursalesAsignadas() {
+    void modificar_noDeberiaCambiarElEstado_aunqueElCuerpoLoEnvie() {
         Bodega bodega = nuevaBodega(1, "Bodega No.1", true);
         when(bodegaRepositorio.buscarPorId(1)).thenReturn(Optional.of(bodega));
         when(bodegaRepositorio.buscarPorDescri("Bodega No.1", 1)).thenReturn(Optional.empty());
-        when(bodegaRepositorio.contarSucursalesAsignadas(1)).thenReturn(2L);
 
-        ExcepcionConflicto excepcion = assertThrows(ExcepcionConflicto.class,
-                () -> bodegaServicio.modificar(1, new BodegaDTO(1, "Bodega No.1", false)));
-        assertEquals("estado", excepcion.getErrores().get(0).campo());
+        BodegaDTO modificada = bodegaServicio.modificar(1, new BodegaDTO(1, "Bodega No.1", false));
+
+        assertTrue(modificada.estado());
         assertTrue(bodega.getEstado());
+        verify(bodegaRepositorio, never()).actualizarAccesoEnRoles(anyInt(), anyBoolean());
     }
 
-    // ---------- eliminar ----------
+    @Test
+    void modificar_deberiaLanzarNoEncontrado_cuandoNoExiste() {
+        when(bodegaRepositorio.buscarPorId(99)).thenReturn(Optional.empty());
+
+        assertThrows(ExcepcionNoEncontrado.class,
+                () -> bodegaServicio.modificar(99, new BodegaDTO(99, "Bodega", null)));
+    }
+
+    // ---------- eliminar / activar ----------
 
     @Test
-    void eliminar_deberiaMarcarEstadoFalse_cuandoNoTieneSucursales() {
+    void eliminar_deberiaMarcarEstadoFalse_yQuitarElAccesoEnLosRoles() {
         Bodega bodega = nuevaBodega(1, "Bodega No.1", true);
         when(bodegaRepositorio.buscarPorId(1)).thenReturn(Optional.of(bodega));
-        when(bodegaRepositorio.contarSucursalesAsignadas(1)).thenReturn(0L);
 
         bodegaServicio.eliminar(1);
 
         assertFalse(bodega.getEstado());
+        verify(bodegaRepositorio).actualizarAccesoEnRoles(1, false);
     }
 
     @Test
-    void eliminar_deberiaLanzarConflicto_cuandoTieneSucursalesAsignadas() {
-        Bodega bodega = nuevaBodega(1, "Bodega No.1", true);
-        when(bodegaRepositorio.buscarPorId(1)).thenReturn(Optional.of(bodega));
-        when(bodegaRepositorio.contarSucursalesAsignadas(1)).thenReturn(1L);
+    void eliminar_deberiaLanzarNoEncontrado_cuandoNoExiste() {
+        when(bodegaRepositorio.buscarPorId(99)).thenReturn(Optional.empty());
 
-        ExcepcionConflicto excepcion = assertThrows(ExcepcionConflicto.class, () -> bodegaServicio.eliminar(1));
-        assertTrue(excepcion.getErrores().get(0).detalle().contains("1 sucursal;"));
-        assertTrue(bodega.getEstado());
+        assertThrows(ExcepcionNoEncontrado.class, () -> bodegaServicio.eliminar(99));
+        verify(bodegaRepositorio, never()).actualizarAccesoEnRoles(anyInt(), anyBoolean());
+    }
+
+    @Test
+    void activar_deberiaMarcarEstadoTrue_yRestablecerElAccesoEnLosRoles() {
+        Bodega bodega = nuevaBodega(1, "Bodega No.1", false);
+        when(bodegaRepositorio.buscarPorId(1)).thenReturn(Optional.of(bodega));
+
+        BodegaDTO activada = bodegaServicio.activar(1);
+
+        assertTrue(activada.estado());
+        verify(bodegaRepositorio).actualizarAccesoEnRoles(1, true);
+    }
+
+    @Test
+    void activar_deberiaLanzarNoEncontrado_cuandoNoExiste() {
+        when(bodegaRepositorio.buscarPorId(99)).thenReturn(Optional.empty());
+
+        assertThrows(ExcepcionNoEncontrado.class, () -> bodegaServicio.activar(99));
     }
 
     // ---------- helpers ----------

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -11,6 +12,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Supplier;
 
 import org.jboss.arquillian.container.test.api.Deployment;
 import org.jboss.arquillian.junit5.ArquillianExtension;
@@ -82,6 +84,8 @@ class BodegaRepositorioIT {
             }
             entityManager.flush();
             for (Integer id : idsCreados) {
+                // ROL_BODE aun no tiene entidad: sus filas de prueba se borran por SQL.
+                entityManager.createNativeQuery("DELETE FROM rol_bode WHERE bodega_id = ?1").setParameter(1, id).executeUpdate();
                 Bodega bodega = entityManager.find(Bodega.class, id);
                 if (bodega != null) {
                     entityManager.remove(bodega);
@@ -140,13 +144,22 @@ class BodegaRepositorioIT {
     }
 
     @Test
-    void contarSucursalesAsignadas_deberiaContarSoloLasHabilitadas() {
-        Bodega habilitada = crear(nuevaBodega(true));
-        Bodega deshabilitada = crear(nuevaBodega(true));
-        crearSucursalConBodegas(habilitada, deshabilitada);
+    void actualizarAccesoEnRoles_deberiaAfectarSoloLasFilasDeLaBodega() {
+        assumeTrue(contarNativo("SELECT count(*) FROM rol") > 0 && contarNativo("SELECT count(*) FROM sucursal") > 0,
+                "Requiere al menos un rol y una sucursal en la base");
+        Bodega bodega = crear(nuevaBodega(true));
+        Bodega otra = crear(nuevaBodega(true));
+        asignarARol(bodega.getBodegaId());
+        asignarARol(otra.getBodegaId());
 
-        assertEquals(1L, bodegaRepositorio.contarSucursalesAsignadas(habilitada.getBodegaId()));
-        assertEquals(0L, bodegaRepositorio.contarSucursalesAsignadas(deshabilitada.getBodegaId()));
+        assertEquals(1, ejecutarEnTransaccion(() -> bodegaRepositorio.actualizarAccesoEnRoles(bodega.getBodegaId(), false)));
+        assertEquals(0L, contarAccesosDeRol(bodega.getBodegaId(), true));
+        assertEquals(1L, contarAccesosDeRol(otra.getBodegaId(), true));
+        // Solo cambia las filas que difieren: repetir no toca nada.
+        assertEquals(0, ejecutarEnTransaccion(() -> bodegaRepositorio.actualizarAccesoEnRoles(bodega.getBodegaId(), false)));
+
+        assertEquals(1, ejecutarEnTransaccion(() -> bodegaRepositorio.actualizarAccesoEnRoles(bodega.getBodegaId(), true)));
+        assertEquals(1L, contarAccesosDeRol(bodega.getBodegaId(), true));
     }
 
     @Test
@@ -210,11 +223,41 @@ class BodegaRepositorioIT {
         return bodega;
     }
 
+    /** ROL_BODE aun no tiene entidad: se inserta por SQL con el primer rol y la primera sucursal existentes. */
+    private void asignarARol(Integer bodegaId) {
+        ejecutarEnTransaccion(() -> entityManager.createNativeQuery("""
+                        INSERT INTO rol_bode (sucursal_id, rol_id, bodega_id, predet, acceso)
+                        SELECT (SELECT min(sucursal_id) FROM sucursal), (SELECT min(rol_id) FROM rol), ?1, false, true
+                        """)
+                .setParameter(1, bodegaId)
+                .executeUpdate());
+    }
+
+    private long contarAccesosDeRol(Integer bodegaId, boolean acceso) {
+        return ((Number) entityManager.createNativeQuery(
+                        "SELECT count(*) FROM rol_bode WHERE bodega_id = ?1 AND acceso = ?2")
+                .setParameter(1, bodegaId)
+                .setParameter(2, acceso)
+                .getSingleResult()).longValue();
+    }
+
+    private long contarNativo(String sql) {
+        return ((Number) entityManager.createNativeQuery(sql).getSingleResult()).longValue();
+    }
+
     private void ejecutarEnTransaccion(Runnable accion) {
+        ejecutarEnTransaccion(() -> {
+            accion.run();
+            return null;
+        });
+    }
+
+    private <T> T ejecutarEnTransaccion(Supplier<T> accion) {
         try {
             userTransaction.begin();
-            accion.run();
+            T resultado = accion.get();
             userTransaction.commit();
+            return resultado;
         } catch (Exception excepcion) {
             try {
                 userTransaction.rollback();

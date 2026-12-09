@@ -10,7 +10,6 @@ import com.saolan.soem.compartido.dto.ComboDTO;
 import com.saolan.soem.compartido.dto.ParametrosBusqueda;
 import com.saolan.soem.configuracion.dto.BodegaFiltroDTO;
 import com.saolan.soem.configuracion.modelo.Bodega;
-import com.saolan.soem.configuracion.modelo.SucuBode;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
@@ -23,15 +22,27 @@ import jakarta.persistence.criteria.Root;
 
 /**
  * Acceso a datos de {@link Bodega} mediante Criteria API: busqueda
- * paginada/filtrada, combo de solo lectura y las consultas auxiliares que
- * necesita {@code BodegaServicio} para sus reglas de negocio (unicidad de
- * {@code descri} y uso de la bodega en {@code SUCU_BODE}).
+ * paginada/filtrada, combo de solo lectura, la consulta auxiliar de unicidad
+ * de {@code descri} y el acceso de los roles a la bodega ({@code ROL_BODE}).
  */
 @ApplicationScoped
 public class BodegaRepositorio {
 
     private static final Set<String> CAMPOS_ORDEN_PERMITIDOS = Set.of("bodegaId", "descri", "estado");
     private static final String CAMPO_ORDEN_PREDETERMINADO = "descri";
+
+    /*
+     * ROL_BODE (acceso de cada rol a la bodega por sucursal) aun no tiene
+     * entidad: se actualiza en bloque por SQL nativo parametrizado, igual que
+     * ROL_PREC en PrecioRepositorio. Solo toca las filas que cambian y usa
+     * ix_rol_bode_bodega_id.
+     */
+    private static final String SQL_ACTUALIZAR_ACCESO_EN_ROLES = """
+            UPDATE rol_bode
+               SET acceso = ?2
+             WHERE bodega_id = ?1
+               AND acceso <> ?2
+            """;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -65,20 +76,17 @@ public class BodegaRepositorio {
     }
 
     /**
-     * Cuenta las sucursales que tienen la bodega habilitada
-     * ({@code SUCU_BODE.acceso = true}); se usa para impedir su desactivacion.
+     * Marca {@code acceso} en todas las filas de {@code ROL_BODE} de la bodega:
+     * {@code false} al eliminarla (los roles pierden el acceso) y {@code true}
+     * al reactivarla.
+     *
+     * @return cantidad de filas actualizadas
      */
-    public long contarSucursalesAsignadas(Integer bodegaId) {
-        CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
-        CriteriaQuery<Long> query = criteriaBuilder.createQuery(Long.class);
-        Root<SucuBode> raiz = query.from(SucuBode.class);
-
-        query.select(criteriaBuilder.count(raiz));
-        query.where(
-                criteriaBuilder.equal(raiz.get("bodega").get("bodegaId"), bodegaId),
-                criteriaBuilder.isTrue(raiz.get("acceso")));
-
-        return entityManager.createQuery(query).getSingleResult();
+    public int actualizarAccesoEnRoles(Integer bodegaId, boolean acceso) {
+        return entityManager.createNativeQuery(SQL_ACTUALIZAR_ACCESO_EN_ROLES)
+                .setParameter(1, bodegaId)
+                .setParameter(2, acceso)
+                .executeUpdate();
     }
 
     public List<Bodega> buscarPaginado(BodegaFiltroDTO filtro, ParametrosBusqueda parametrosBusqueda) {
