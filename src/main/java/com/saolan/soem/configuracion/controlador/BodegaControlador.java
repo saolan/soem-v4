@@ -104,4 +104,13 @@ public class BodegaControlador {
         bodegaServicio.eliminar(id);
         return Response.ok(RespuestaApi.<Void>exito(null, "Bodega eliminada correctamente")).build();
     }
+
+    /** Reactiva una bodega eliminada: mismo permiso que el borrado logico (igual que sucursales y precios). */
+    @PUT
+    @Path("/{id}/activar")
+    @RequierePermiso(recurso = RECURSO, accion = Accion.ELIMINAR)
+    public Response activar(@PathParam("id") Integer id) {
+        BodegaDTO activada = bodegaServicio.activar(id);
+        return Response.ok(RespuestaApi.exito(activada, "Bodega activada correctamente")).build();
+    }
 }
