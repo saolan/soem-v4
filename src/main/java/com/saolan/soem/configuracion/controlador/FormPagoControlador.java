@@ -82,6 +82,15 @@ public class FormPagoControlador {
         return Response.ok(RespuestaApi.exito(resultado)).build();
     }
 
+    /** Formas de pago del SRI (DIMM de Tabla13) para el campo {@code dimmId} del formulario. */
+    @GET
+    @Path("/combo-sri")
+    @RequierePermiso(recurso = RECURSO, accion = Accion.BUSCAR)
+    public Response comboSri() {
+        List<ComboDTO> resultado = formPagoServicio.comboSri();
+        return Response.ok(RespuestaApi.exito(resultado)).build();
+    }
+
     @POST
     @RequierePermiso(recurso = RECURSO, accion = Accion.CREAR)
     public Response crear(@NotNull(message = MensajesValidacion.CUERPO_OBLIGATORIO) @Valid FormPagoDTO formPagoDTO) {

@@ -76,6 +76,15 @@ public class FormPagoServicio {
         return formPagoRepositorio.buscarCombo();
     }
 
+    /**
+     * Formas de pago del SRI activas ({@code DIMM.tabla_refe = 'Tabla13'}),
+     * para elegir {@code dimmId}. La tabla de referencia se fija aqui y no la
+     * envia el cliente, igual que en la validacion de {@code dimmId}.
+     */
+    public List<ComboDTO> comboSri() {
+        return dimmRepositorio.buscarCombo(TABLA_REFE_FORMAS_PAGO_SRI);
+    }
+
     @Transactional
     public FormPagoDTO crear(FormPagoDTO formPagoDTO) {
         FormPagoDTO normalizado = normalizar(formPagoDTO);

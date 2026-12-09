@@ -219,6 +219,20 @@ class FormPagoControladorIT {
     }
 
     @Test
+    void comboSri_deberiaListarSoloLasFormasDePagoSriActivas() {
+        Response respuesta = get("api/v1/formas-pago/combo-sri");
+        assertEquals(200, respuesta.getStatus());
+        List<ComboDTO> combo = RespuestaPrueba.leer(respuesta, new GenericType<List<ComboDTO>>() { }).datos();
+
+        assertTrue(combo.stream().anyMatch(c -> c.valor().equals(dimmFormaPagoSriId)));
+        @SuppressWarnings("unchecked")
+        List<Number> idsTabla13 = entityManager.createNativeQuery(
+                        "SELECT dimm_id FROM dimm WHERE tabla_refe = 'Tabla13' AND estado = true")
+                .getResultList();
+        assertEquals(idsTabla13.size(), combo.size());
+    }
+
+    @Test
     void comboDimm_deberiaListarLasFormasDePagoSri_yExigirLaTabla() {
         Response respuesta = target("api/v1/dimms/combo")
                 .queryParam("tablaRefe", "Tabla13")

@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
  * Datos de una forma de pago/cobro.
  *
  * @param formPagoId identificador; ignorado en el cuerpo de POST/PUT
- * @param dimmId     forma de pago del SRI ({@code GET /dimms/combo?tablaRefe=Tabla13});
+ * @param dimmId     forma de pago del SRI ({@code GET /formas-pago/combo-sri});
  *                   debe existir, estar activa y pertenecer a {@code Tabla13}
  * @param descri     unica dentro del mismo {@code modulo} (sin distinguir mayusculas)
  * @param refere     opcional; en blanco se guarda vacia ({@code null})

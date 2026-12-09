@@ -21,8 +21,9 @@ import jakarta.ws.rs.core.Response;
 /**
  * Endpoints REST de DIMM (tablas de referencia del SRI). Por ahora solo el
  * combo, filtrado por tabla de referencia porque DIMM mezcla catalogos
- * distintos (p. ej. {@code Tabla13} = formas de pago, que consume
- * {@code /formas-pago}). El CRUD de DIMM queda pendiente.
+ * distintos (retenciones, tipos de identificacion...). Para las formas de
+ * pago del SRI usar {@code /formas-pago/combo-sri}, que fija {@code Tabla13}
+ * en el servidor. El CRUD de DIMM queda pendiente.
  */
 @Path("/dimms")
 @Produces(MediaType.APPLICATION_JSON)

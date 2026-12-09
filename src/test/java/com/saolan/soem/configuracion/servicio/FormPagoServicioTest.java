@@ -84,6 +84,14 @@ class FormPagoServicioTest {
     }
 
     @Test
+    void comboSri_deberiaPedirSoloLaTabla13() {
+        when(dimmRepositorio.buscarCombo("Tabla13")).thenReturn(List.of(new ComboDTO(DIMM_SRI, "01 - Sin utilizacion")));
+
+        assertEquals(1, formPagoServicio.comboSri().size());
+        verify(dimmRepositorio).buscarCombo("Tabla13");
+    }
+
+    @Test
     void buscarPorId_deberiaLanzarNoEncontrado_cuandoNoExiste() {
         when(formPagoRepositorio.buscarPorId(99)).thenReturn(Optional.empty());
 
