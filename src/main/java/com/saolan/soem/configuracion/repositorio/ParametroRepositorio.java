@@ -22,8 +22,9 @@ import jakarta.persistence.criteria.Root;
 
 /**
  * Acceso a datos de {@link Parametro} mediante Criteria API: busqueda
- * paginada/filtrada y combo de solo lectura (consumido por
- * {@code PERS_PARA} y {@code SUCU_PARA}).
+ * paginada/filtrada, combo de solo lectura (consumido por
+ * {@code PERS_PARA} y {@code SUCU_PARA}) y la consulta auxiliar de unicidad
+ * del par {@code codigo}/{@code descri}.
  */
 @ApplicationScoped
 public class ParametroRepositorio {
@@ -41,6 +42,29 @@ public class ParametroRepositorio {
 
     public void crear(Parametro parametro) {
         entityManager.persist(parametro);
+    }
+
+    /**
+     * Busca otro parametro con el mismo par codigo/descripcion (sin distinguir
+     * mayusculas), excluyendo opcionalmente el que se esta modificando. Usa
+     * {@code uq_parametro_codigo_descri_sin_mayusculas} (V15).
+     */
+    public Optional<Parametro> buscarPorCodigoYDescri(String codigo, String descri, Integer idExcluido) {
+        CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
+        CriteriaQuery<Parametro> query = criteriaBuilder.createQuery(Parametro.class);
+        Root<Parametro> raiz = query.from(Parametro.class);
+
+        List<Predicate> predicados = new ArrayList<>();
+        predicados.add(criteriaBuilder.equal(criteriaBuilder.lower(raiz.get("codigo")),
+                codigo.toLowerCase(Locale.ROOT)));
+        predicados.add(criteriaBuilder.equal(criteriaBuilder.lower(raiz.get("descri")),
+                descri.toLowerCase(Locale.ROOT)));
+        if (idExcluido != null) {
+            predicados.add(criteriaBuilder.notEqual(raiz.get("parametroId"), idExcluido));
+        }
+
+        query.where(predicados.toArray(new Predicate[0]));
+        return entityManager.createQuery(query).setMaxResults(1).getResultStream().findFirst();
     }
 
     public List<Parametro> buscarPaginado(ParametroFiltroDTO filtro, ParametrosBusqueda parametrosBusqueda) {

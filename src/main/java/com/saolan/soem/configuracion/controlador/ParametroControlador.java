@@ -105,4 +105,13 @@ public class ParametroControlador {
         parametroServicio.eliminar(id);
         return Response.ok(RespuestaApi.<Void>exito(null, "Parámetro eliminado correctamente")).build();
     }
+
+    /** Reactiva un parametro eliminado: mismo permiso que el borrado logico (igual que sucursales y precios). */
+    @PUT
+    @Path("/{id}/activar")
+    @RequierePermiso(recurso = RECURSO, accion = Accion.ELIMINAR)
+    public Response activar(@PathParam("id") Integer id) {
+        ParametroDTO activado = parametroServicio.activar(id);
+        return Response.ok(RespuestaApi.exito(activado, "Parámetro activado correctamente")).build();
+    }
 }

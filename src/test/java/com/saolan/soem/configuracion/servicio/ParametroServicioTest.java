@@ -3,7 +3,9 @@ package com.saolan.soem.configuracion.servicio;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -19,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.saolan.soem.compartido.dto.ComboDTO;
 import com.saolan.soem.compartido.dto.ParametrosBusqueda;
+import com.saolan.soem.compartido.excepcion.ExcepcionConflicto;
 import com.saolan.soem.compartido.excepcion.ExcepcionNoEncontrado;
 import com.saolan.soem.configuracion.dto.ParametroDTO;
 import com.saolan.soem.configuracion.dto.ParametroFiltroDTO;
@@ -85,6 +88,33 @@ class ParametroServicioTest {
         verify(parametroRepositorio).crear(any(Parametro.class));
     }
 
+    @Test
+    void crear_deberiaNacerActivo_aunqueElCuerpoEnvieEstadoFalse() {
+        ParametroDTO resultado = parametroServicio.crear(parametroDTO("M", "Masculino", false));
+
+        assertTrue(resultado.estado());
+    }
+
+    @Test
+    void crear_deberiaQuitarEspaciosDeLosExtremos_antesDeValidarYGuardar() {
+        ParametroDTO resultado = parametroServicio.crear(new ParametroDTO(null, "  SEXO ", " Masculino  ", null));
+
+        assertEquals("SEXO", resultado.codigo());
+        assertEquals("Masculino", resultado.descri());
+        verify(parametroRepositorio).buscarPorCodigoYDescri("SEXO", "Masculino", null);
+    }
+
+    @Test
+    void crear_deberiaLanzarConflicto_cuandoElParCodigoDescriExiste() {
+        when(parametroRepositorio.buscarPorCodigoYDescri("SEXO", "Masculino", null))
+                .thenReturn(Optional.of(parametro(1, "SEXO", "Masculino", true)));
+
+        ExcepcionConflicto excepcion = assertThrows(ExcepcionConflicto.class,
+                () -> parametroServicio.crear(parametroDTO("SEXO", "Masculino", true)));
+        assertEquals("descri", excepcion.getErrores().get(0).campo());
+        verify(parametroRepositorio, never()).crear(any(Parametro.class));
+    }
+
     // ---------- modificar ----------
 
     @Test
@@ -96,6 +126,27 @@ class ParametroServicioTest {
         assertEquals(1, resultado.parametroId());
         assertEquals("F", resultado.codigo());
         assertEquals("Femenino", resultado.descri());
+    }
+
+    @Test
+    void modificar_noDeberiaCambiarElEstado_aunqueElCuerpoLoEnvie() {
+        Parametro existente = parametro(1, "M", "Masculino", true);
+        when(parametroRepositorio.buscarPorId(1)).thenReturn(Optional.of(existente));
+
+        ParametroDTO resultado = parametroServicio.modificar(1, parametroDTO("M", "Masculino", false));
+
+        assertTrue(resultado.estado());
+        assertTrue(existente.getEstado());
+    }
+
+    @Test
+    void modificar_deberiaLanzarConflicto_cuandoOtroParametroTieneElMismoPar() {
+        when(parametroRepositorio.buscarPorId(1)).thenReturn(Optional.of(parametro(1, "SEXO", "Masculino", true)));
+        when(parametroRepositorio.buscarPorCodigoYDescri("SEXO", "Femenino", 1))
+                .thenReturn(Optional.of(parametro(2, "SEXO", "Femenino", true)));
+
+        assertThrows(ExcepcionConflicto.class,
+                () -> parametroServicio.modificar(1, parametroDTO("SEXO", "Femenino", true)));
     }
 
     @Test
@@ -123,6 +174,26 @@ class ParametroServicioTest {
         when(parametroRepositorio.buscarPorId(99)).thenReturn(Optional.empty());
 
         assertThrows(ExcepcionNoEncontrado.class, () -> parametroServicio.eliminar(99));
+    }
+
+    // ---------- activar ----------
+
+    @Test
+    void activar_deberiaMarcarEstadoTrue() {
+        Parametro existente = parametro(1, "M", "Masculino", false);
+        when(parametroRepositorio.buscarPorId(1)).thenReturn(Optional.of(existente));
+
+        ParametroDTO resultado = parametroServicio.activar(1);
+
+        assertTrue(resultado.estado());
+        assertTrue(existente.getEstado());
+    }
+
+    @Test
+    void activar_deberiaLanzarNoEncontrado_cuandoNoExiste() {
+        when(parametroRepositorio.buscarPorId(99)).thenReturn(Optional.empty());
+
+        assertThrows(ExcepcionNoEncontrado.class, () -> parametroServicio.activar(99));
     }
 
     private ParametroDTO parametroDTO(String codigo, String descri, boolean estado) {
