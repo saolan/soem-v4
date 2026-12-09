@@ -11,6 +11,7 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.jboss.arquillian.container.test.api.Deployment;
@@ -161,9 +162,47 @@ class ParametroControladorIT {
                 .delete();
         assertEquals(200, respuestaEliminar.getStatus());
 
-        Response respuestaBuscar = get("api/v1/parametros/" + id);
-        assertEquals(200, respuestaBuscar.getStatus());
-        assertFalse(RespuestaPrueba.leer(respuestaBuscar, new GenericType<ParametroDTO>() { }).datos().estado());
+        assertFalse(leerEstado(id));
+
+        Response respuestaActivar = activar(id);
+        assertEquals(200, respuestaActivar.getStatus());
+        assertTrue(RespuestaPrueba.leer(respuestaActivar, new GenericType<ParametroDTO>() { }).datos().estado());
+    }
+
+    @Test
+    void estado_deberiaIgnorarseEnElCuerpoDePostYPut() {
+        Response respuestaCrear = crear(new ParametroDTO(null, codigoAleatorio(), descriAleatoria(), false));
+        assertEquals(201, respuestaCrear.getStatus());
+        Integer id = registrarParaLimpieza(respuestaCrear);
+        assertTrue(leerEstado(id));
+
+        Response respuestaModificar = target("api/v1/parametros/" + id)
+                .request(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .put(Entity.entity(new ParametroDTO(id, codigoAleatorio(), descriAleatoria(), false), MediaType.APPLICATION_JSON));
+        assertEquals(200, respuestaModificar.getStatus());
+        assertTrue(leerEstado(id));
+    }
+
+    @Test
+    void crear_conParCodigoDescriDuplicado_deberiaRetornar409_yPermitirElMismoCodigoConOtraDescri() {
+        String codigo = codigoAleatorio();
+        String descri = descriAleatoria();
+        Response respuestaPrimera = crear(new ParametroDTO(null, codigo, descri, null));
+        assertEquals(201, respuestaPrimera.getStatus());
+        registrarParaLimpieza(respuestaPrimera);
+
+        assertEquals(409, crear(new ParametroDTO(null, codigo.toLowerCase(Locale.ROOT),
+                descri.toUpperCase(Locale.ROOT), null)).getStatus());
+
+        Response respuestaOtroValor = crear(new ParametroDTO(null, codigo, descriAleatoria(), null));
+        assertEquals(201, respuestaOtroValor.getStatus());
+        registrarParaLimpieza(respuestaOtroValor);
+    }
+
+    @Test
+    void activar_conIdInexistente_deberiaRetornar404() {
+        assertEquals(404, activar(Integer.MAX_VALUE).getStatus());
     }
 
     @Test
@@ -197,6 +236,19 @@ class ParametroControladorIT {
                 .post(Entity.entity(parametroDTO, MediaType.APPLICATION_JSON));
     }
 
+    private Response activar(Integer parametroId) {
+        return target("api/v1/parametros/" + parametroId + "/activar")
+                .request(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .put(Entity.json(""));
+    }
+
+    private Boolean leerEstado(Integer parametroId) {
+        Response respuesta = get("api/v1/parametros/" + parametroId);
+        assertEquals(200, respuesta.getStatus());
+        return RespuestaPrueba.leer(respuesta, new GenericType<ParametroDTO>() { }).datos().estado();
+    }
+
     private Integer registrarParaLimpieza(Response respuestaCrear) {
         Integer id = RespuestaPrueba.leer(respuestaCrear, new GenericType<ParametroDTO>() { }).datos().parametroId();
         idsCreados.add(id);
@@ -204,7 +256,11 @@ class ParametroControladorIT {
     }
 
     private ParametroDTO parametroDTO(String descri) {
-        return new ParametroDTO(null, "PT-" + UUID.randomUUID().toString().substring(0, 8), descri, true);
+        return new ParametroDTO(null, codigoAleatorio(), descri, true);
+    }
+
+    private String codigoAleatorio() {
+        return "PT-" + UUID.randomUUID().toString().substring(0, 8);
     }
 
     private String descriAleatoria() {
