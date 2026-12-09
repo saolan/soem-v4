@@ -2,6 +2,7 @@ package com.saolan.soem.configuracion.controlador;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
@@ -154,8 +155,30 @@ class BodegaControladorIT {
         assertEquals(descriNueva, RespuestaPrueba.leer(respuestaModificar, new GenericType<BodegaDTO>() { }).datos().descri());
 
         assertEquals(200, eliminar(id).getStatus());
-        Response respuestaBuscar = get("api/v1/bodegas/" + id);
-        assertFalse(RespuestaPrueba.leer(respuestaBuscar, new GenericType<BodegaDTO>() { }).datos().estado());
+        assertFalse(leerEstado(id));
+
+        Response respuestaActivar = activar(id);
+        assertEquals(200, respuestaActivar.getStatus());
+        assertTrue(RespuestaPrueba.leer(respuestaActivar, new GenericType<BodegaDTO>() { }).datos().estado());
+    }
+
+    @Test
+    void estado_deberiaIgnorarseEnElCuerpoDePostYPut() {
+        Response respuestaCrear = crear(new BodegaDTO(null, descriAleatoria(), false));
+        Integer id = registrarParaLimpieza(respuestaCrear);
+        assertTrue(leerEstado(id));
+
+        Response respuestaModificar = target("api/v1/bodegas/" + id)
+                .request(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .put(Entity.entity(new BodegaDTO(id, descriAleatoria(), false), MediaType.APPLICATION_JSON));
+        assertEquals(200, respuestaModificar.getStatus());
+        assertTrue(leerEstado(id));
+    }
+
+    @Test
+    void activar_conIdInexistente_deberiaRetornar404() {
+        assertEquals(404, activar(Integer.MAX_VALUE).getStatus());
     }
 
     @Test
@@ -169,7 +192,7 @@ class BodegaControladorIT {
     }
 
     @Test
-    void bodegasDeSucursal_deberiaReemplazarseLeerseYBloquearLaBajaDeLaBodega() {
+    void bodegasDeSucursal_deberiaReemplazarseLeerse_yPermitirLaBajaDeLaBodegaAsignada() {
         Integer bodegaId = registrarParaLimpieza(crear(new BodegaDTO(null, descriAleatoria(), true)));
         Integer sucursalId = crearSucursal();
         assumeTrue(sucursalId != null, "Requiere permisos para crear sucursales");
@@ -183,10 +206,12 @@ class BodegaControladorIT {
         assertEquals(1, bodegas.size());
         assertEquals(bodegaId, bodegas.get(0).bodegaId());
 
-        assertEquals(409, eliminar(bodegaId).getStatus());
-
-        assertEquals(200, reemplazarBodegas(sucursalId, List.of()).getStatus());
+        // La baja ya no se bloquea por SUCU_BODE (misma regla que precio)...
         assertEquals(200, eliminar(bodegaId).getStatus());
+        assertFalse(leerEstado(bodegaId));
+        // ...pero una bodega inactiva no puede habilitarse en una sucursal.
+        assertEquals(200, reemplazarBodegas(sucursalId, List.of(new AsignacionAccesoDTO(bodegaId, false))).getStatus());
+        assertEquals(400, reemplazarBodegas(sucursalId, asignaciones).getStatus());
     }
 
     // ---------- helpers ----------
@@ -218,6 +243,17 @@ class BodegaControladorIT {
                 .request(MediaType.APPLICATION_JSON)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                 .delete();
+    }
+
+    private Response activar(Integer bodegaId) {
+        return target("api/v1/bodegas/" + bodegaId + "/activar")
+                .request(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .put(Entity.json(""));
+    }
+
+    private Boolean leerEstado(Integer bodegaId) {
+        return RespuestaPrueba.leer(get("api/v1/bodegas/" + bodegaId), new GenericType<BodegaDTO>() { }).datos().estado();
     }
 
     private Response reemplazarBodegas(Integer sucursalId, List<AsignacionAccesoDTO> asignaciones) {
