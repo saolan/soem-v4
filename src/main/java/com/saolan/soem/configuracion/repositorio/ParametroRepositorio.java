@@ -1,6 +1,7 @@
 package com.saolan.soem.configuracion.repositorio;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -107,6 +108,22 @@ public class ParametroRepositorio {
         query.select(criteriaBuilder.construct(ComboDTO.class, raiz.get("parametroId"), raiz.get("descri")));
         query.where(criteriaBuilder.isTrue(raiz.get("estado")));
         query.orderBy(criteriaBuilder.asc(raiz.get("descri")));
+
+        return entityManager.createQuery(query).getResultList();
+    }
+
+    /**
+     * Parametros activos de un conjunto cerrado de ids (p. ej. los modulos de
+     * documento), ordenados por id para respetar el orden del catalogo.
+     */
+    public List<ComboDTO> buscarComboPorIds(Collection<Integer> parametroIds) {
+        CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
+        CriteriaQuery<ComboDTO> query = criteriaBuilder.createQuery(ComboDTO.class);
+        Root<Parametro> raiz = query.from(Parametro.class);
+
+        query.select(criteriaBuilder.construct(ComboDTO.class, raiz.get("parametroId"), raiz.get("descri")));
+        query.where(raiz.get("parametroId").in(parametroIds), criteriaBuilder.isTrue(raiz.get("estado")));
+        query.orderBy(criteriaBuilder.asc(raiz.get("parametroId")));
 
         return entityManager.createQuery(query).getResultList();
     }

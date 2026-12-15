@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 
 import com.saolan.soem.compartido.dto.ComboDTO;
+import com.saolan.soem.compartido.dto.ComboTextoDTO;
 import com.saolan.soem.compartido.dto.ParametrosBusqueda;
 import com.saolan.soem.configuracion.dto.DimmFiltroDTO;
 import com.saolan.soem.configuracion.dto.TablaDimmDTO;
@@ -92,6 +93,18 @@ class DimmRepositorioIT {
         assertEquals(activo.getDimmId(), combo.get(0).valor());
         assertEquals("01 - " + activo.getDescri(), combo.get(0).etiqueta());
         assertTrue(combo.stream().noneMatch(c -> c.valor().equals(inactivo.getDimmId())));
+    }
+
+    @Test
+    void buscarComboCodigos_deberiaUsarElCodigoComoValor_ySoloActivos() {
+        Dimm activo = crear(nuevoDimm("01", true));
+        crear(nuevoDimm("02", false));
+
+        List<ComboTextoDTO> combo = dimmRepositorio.buscarComboCodigos(tablaRefe);
+
+        assertEquals(1, combo.size());
+        assertEquals("01", combo.get(0).valor());
+        assertEquals("01 - " + activo.getDescri(), combo.get(0).etiqueta());
     }
 
     @Test
