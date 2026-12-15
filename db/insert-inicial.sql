@@ -191,6 +191,15 @@
 	insert into parametro(parametro_id, codigo, descri, estado) values(6250, 'Parametro-FactElecValiFechaFirma', 'true', true);
 	insert into parametro(parametro_id, codigo, descri, estado) values(6251, 'Parametro-FactElecDiasValidacion', '30', true);
 	insert into parametro(parametro_id, codigo, descri, estado) values(6300, 'Parametro-MontoFormaPagoATS', '500', true);
+	-- Modulo de DOCUMENTO (DOCUMENTO.MODULO_ID). Los ids son fijos: cada uno corresponde a una especializacion
+	-- (6350 DOCU_CAJA, 6351 DOCU_TRAN, 6352 DOCU_EGRE, 6353 DOCU_INGR, 6354 DOCU_MOVI_EGRE, 6355 DOCU_MOVI_INGR).
+	-- V18 tambien los crea: on conflict evita el choque en una instalacion nueva.
+	insert into parametro(parametro_id, codigo, descri, estado) values(6350, 'Parametro-Modulos', 'CAJA', true) on conflict (parametro_id) do nothing;
+	insert into parametro(parametro_id, codigo, descri, estado) values(6351, 'Parametro-Modulos', 'CONTABILIDAD', true) on conflict (parametro_id) do nothing;
+	insert into parametro(parametro_id, codigo, descri, estado) values(6352, 'Parametro-Modulos', 'EGRESO VENTAS', true) on conflict (parametro_id) do nothing;
+	insert into parametro(parametro_id, codigo, descri, estado) values(6353, 'Parametro-Modulos', 'INGRESO COMPRAS', true) on conflict (parametro_id) do nothing;
+	insert into parametro(parametro_id, codigo, descri, estado) values(6354, 'Parametro-Modulos', 'CUENTAS POR COBRAR', true) on conflict (parametro_id) do nothing;
+	insert into parametro(parametro_id, codigo, descri, estado) values(6355, 'Parametro-Modulos', 'CUENTAS POR PAGAR', true) on conflict (parametro_id) do nothing;
 
 	insert into parametro(parametro_id, codigo, descri, estado) values(7000, 'Seguridad-RutaReportes', 'C:\saolan\soem\jasperReportes\seguridad\', true);
 	insert into parametro(parametro_id, codigo, descri, estado) values(7001, 'Seguridad-RespaldoHost', 'localhost', true);
@@ -757,12 +766,6 @@
 	insert into menu (menu_id, menu_supe_id, descri, pagina_ruta, detall, estado) values (2500,1850,'Registrar Licencia','/configuracion/parametros/registrar-licencia',true,true);
 	insert into menu (menu_id, menu_supe_id, descri, pagina_ruta, detall, estado) values (2550,1000,'Tipo Documento',null,false,true);
 	insert into menu (menu_id, menu_supe_id, descri, pagina_ruta, detall, estado) values (2600,2550,'Documento','/configuracion/documentos',true,true);
-	insert into menu (menu_id, menu_supe_id, descri, pagina_ruta, detall, estado) values (2650,2550,'Documento Ingreso','/configuracion/documentos-ingreso',true,true);
-	insert into menu (menu_id, menu_supe_id, descri, pagina_ruta, detall, estado) values (2700,2550,'Documento Egreso','/configuracion/documentos-egreso',true,true);
-	insert into menu (menu_id, menu_supe_id, descri, pagina_ruta, detall, estado) values (2750,2550,'Documento Caja','/configuracion/documentos-caja',true,true);
-	insert into menu (menu_id, menu_supe_id, descri, pagina_ruta, detall, estado) values (2800,2550,'Documento Movimiento Ingreso','/configuracion/documentos-movimiento-ingreso',true,true);
-	insert into menu (menu_id, menu_supe_id, descri, pagina_ruta, detall, estado) values (2850,2550,'Documento Movimiento Egreso','/configuracion/documentos-movimiento-egreso',true,true);
-	insert into menu (menu_id, menu_supe_id, descri, pagina_ruta, detall, estado) values (2900,2550,'Documento Transaccion','/configuracion/documentos-transaccion',true,true);
 	insert into menu (menu_id, menu_supe_id, descri, pagina_ruta, detall, estado) values (2950,1000,'Caja',null,false,true);
 	insert into menu (menu_id, menu_supe_id, descri, pagina_ruta, detall, estado) values (3000,2950,'Periferico','/caja/perifericos',true,true);
 	insert into menu (menu_id, menu_supe_id, descri, pagina_ruta, detall, estado) values (3050,2950,'Cajero','/caja/cajeros',true,true);
@@ -895,12 +898,6 @@
 	insert into rol_menu(rol_menu_id, rol_id, menu_id, acceso) values (20,1000,2500,true);
 	insert into rol_menu(rol_menu_id, rol_id, menu_id, acceso) values (21,1000,2550,true);
 	insert into rol_menu(rol_menu_id, rol_id, menu_id, acceso) values (22,1000,2600,true);
-	insert into rol_menu(rol_menu_id, rol_id, menu_id, acceso) values (23,1000,2650,true);
-	insert into rol_menu(rol_menu_id, rol_id, menu_id, acceso) values (24,1000,2700,true);
-	insert into rol_menu(rol_menu_id, rol_id, menu_id, acceso) values (25,1000,2750,true);
-	insert into rol_menu(rol_menu_id, rol_id, menu_id, acceso) values (26,1000,2800,true);
-	insert into rol_menu(rol_menu_id, rol_id, menu_id, acceso) values (27,1000,2850,true);
-	insert into rol_menu(rol_menu_id, rol_id, menu_id, acceso) values (28,1000,2900,true);
 	insert into rol_menu(rol_menu_id, rol_id, menu_id, acceso) values (29,1000,2950,true);
 	insert into rol_menu(rol_menu_id, rol_id, menu_id, acceso) values (30,1000,3000,false);
 	insert into rol_menu(rol_menu_id, rol_id, menu_id, acceso) values (31,1000,3100,true);

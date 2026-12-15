@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import com.saolan.soem.compartido.dto.ComboDTO;
+import com.saolan.soem.compartido.dto.ComboTextoDTO;
 import com.saolan.soem.compartido.dto.ParametrosBusqueda;
 import com.saolan.soem.configuracion.dto.DimmFiltroDTO;
 import com.saolan.soem.configuracion.dto.TablaDimmDTO;
@@ -129,6 +130,29 @@ public class DimmRepositorio {
         Expression<String> etiqueta = criteriaBuilder.concat(
                 criteriaBuilder.concat(raiz.get("codigo"), " - "), raiz.get("descri"));
         query.select(criteriaBuilder.construct(ComboDTO.class, raiz.get("dimmId"), etiqueta));
+        query.where(
+                criteriaBuilder.equal(raiz.get("tablaRefe"), tablaRefe),
+                criteriaBuilder.isTrue(raiz.get("estado")));
+        query.orderBy(criteriaBuilder.asc(raiz.get("codigo")));
+
+        return entityManager.createQuery(query).getResultList();
+    }
+
+    /**
+     * Codigos activos de una tabla de referencia, proyectados a
+     * {@link ComboTextoDTO} con el codigo como valor: para los campos que
+     * guardan el codigo del SRI y no el {@code dimmId} (p. ej.
+     * {@code DOCU_EGRE.tipo_comp}). V17 garantiza que el codigo no se repite
+     * entre los activos de una tabla.
+     */
+    public List<ComboTextoDTO> buscarComboCodigos(String tablaRefe) {
+        CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
+        CriteriaQuery<ComboTextoDTO> query = criteriaBuilder.createQuery(ComboTextoDTO.class);
+        Root<Dimm> raiz = query.from(Dimm.class);
+
+        Expression<String> etiqueta = criteriaBuilder.concat(
+                criteriaBuilder.concat(raiz.get("codigo"), " - "), raiz.get("descri"));
+        query.select(criteriaBuilder.construct(ComboTextoDTO.class, raiz.get("codigo"), etiqueta));
         query.where(
                 criteriaBuilder.equal(raiz.get("tablaRefe"), tablaRefe),
                 criteriaBuilder.isTrue(raiz.get("estado")));
