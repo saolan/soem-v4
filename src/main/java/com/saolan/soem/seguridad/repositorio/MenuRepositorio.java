@@ -38,7 +38,7 @@ import jakarta.persistence.criteria.Subquery;
 @ApplicationScoped
 public class MenuRepositorio {
 
-    private static final Set<String> CAMPOS_ORDEN_PERMITIDOS = Set.of("menuId", "descri");
+    private static final Set<String> CAMPOS_ORDEN_PERMITIDOS = Set.of("menuId", "descri", "detall", "estado");
     private static final String CAMPO_ORDEN_PREDETERMINADO = "menuId";
 
     @PersistenceContext
