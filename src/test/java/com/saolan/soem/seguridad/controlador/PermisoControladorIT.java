@@ -1,9 +1,11 @@
 package com.saolan.soem.seguridad.controlador;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
+import java.math.BigDecimal;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.ArrayList;
@@ -150,32 +152,80 @@ class PermisoControladorIT {
     }
 
     @Test
-    void modificar_deberiaActualizarDatos() {
-        Integer id = registrarParaLimpieza(crearPermiso(recursoAleatorio(), Accion.BUSCAR));
-        String recursoNuevo = recursoAleatorio();
+    void crear_conRecursoConFormatoInvalido_deberiaRetornar400() {
+        Response respuesta = crearPermiso("Recurso_Invalido", Accion.BUSCAR);
 
-        Response respuestaModificar = target("api/v1/permisos/" + id)
+        assertEquals(400, respuesta.getStatus());
+    }
+
+    @Test
+    void crear_deberiaDevolverValorComoStringDecimal() {
+        String cuerpo = "{\"descri\":\"Permiso de prueba\",\"recurso\":\"" + recursoAleatorio()
+                + "\",\"accion\":\"BUSCAR\",\"valor\":\"2.50\"}";
+        Response respuesta = target("api/v1/permisos")
                 .request(MediaType.APPLICATION_JSON)
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
-                .put(Entity.entity(new PermisoDTO(id, "Permiso modificado", recursoNuevo, Accion.MODIFICAR, null), MediaType.APPLICATION_JSON));
+                .post(Entity.entity(cuerpo, MediaType.APPLICATION_JSON));
+
+        assertEquals(201, respuesta.getStatus());
+        respuesta.bufferEntity();
+        String json = respuesta.readEntity(String.class);
+        assertTrue(json.contains("\"valor\":\"2.5\""), json);
+        registrarParaLimpieza(respuesta);
+    }
+
+    @Test
+    void modificar_deberiaActualizarDescripcionYValor() {
+        String recurso = recursoAleatorio();
+        Integer id = registrarParaLimpieza(crearPermiso(recurso, Accion.BUSCAR));
+
+        Response respuestaModificar = modificarPermiso(id,
+                new PermisoDTO(id, "Permiso modificado", recurso, Accion.BUSCAR, new BigDecimal("1.25")));
 
         assertEquals(200, respuestaModificar.getStatus());
         RespuestaApi<PermisoDTO> cuerpo = RespuestaPrueba.leer(respuestaModificar, new GenericType<PermisoDTO>() { });
-        assertEquals(recursoNuevo, cuerpo.datos().recurso());
-        assertEquals(Accion.MODIFICAR, cuerpo.datos().accion());
+        assertEquals("Permiso modificado", cuerpo.datos().descri());
+        assertEquals(0, new BigDecimal("1.25").compareTo(cuerpo.datos().valor()));
+        assertEquals(recurso, cuerpo.datos().recurso());
+    }
+
+    @Test
+    void modificar_deberiaRetornar400_cuandoCambiaElRecurso() {
+        Integer id = registrarParaLimpieza(crearPermiso(recursoAleatorio(), Accion.BUSCAR));
+
+        Response respuesta = modificarPermiso(id,
+                new PermisoDTO(id, "Permiso modificado", recursoAleatorio(), Accion.BUSCAR, null));
+
+        assertEquals(400, respuesta.getStatus());
+    }
+
+    @Test
+    void modificar_deberiaRetornar400_cuandoCambiaLaAccion() {
+        String recurso = recursoAleatorio();
+        Integer id = registrarParaLimpieza(crearPermiso(recurso, Accion.BUSCAR));
+
+        Response respuesta = modificarPermiso(id,
+                new PermisoDTO(id, "Permiso modificado", recurso, Accion.MODIFICAR, null));
+
+        assertEquals(400, respuesta.getStatus());
     }
 
     @Test
     void modificar_deberiaRetornar404_cuandoElPermisoNoExiste() {
-        Response respuesta = target("api/v1/permisos/999999999")
-                .request(MediaType.APPLICATION_JSON)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
-                .put(Entity.entity(new PermisoDTO(999999999, "x", recursoAleatorio(), Accion.BUSCAR, null), MediaType.APPLICATION_JSON));
+        Response respuesta = modificarPermiso(999999999,
+                new PermisoDTO(999999999, "x", recursoAleatorio(), Accion.BUSCAR, null));
 
         assertEquals(404, respuesta.getStatus());
     }
 
     // ---------- helpers ----------
+
+    private Response modificarPermiso(Integer id, PermisoDTO dto) {
+        return target("api/v1/permisos/" + id)
+                .request(MediaType.APPLICATION_JSON)
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                .put(Entity.entity(dto, MediaType.APPLICATION_JSON));
+    }
 
     private Response crearPermiso(String recurso, Accion accion) {
         PermisoDTO dto = new PermisoDTO(null, "Permiso de prueba", recurso, accion, null);

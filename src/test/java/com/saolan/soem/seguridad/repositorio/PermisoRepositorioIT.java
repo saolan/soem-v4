@@ -82,12 +82,12 @@ class PermisoRepositorioIT {
     }
 
     @Test
-    void buscarPorRecursoYAccion_deberiaEncontrarYExcluirIdIndicado() {
+    void buscarPorRecursoYAccion_deberiaEncontrarSoloElParExacto() {
         String recurso = recursoAleatorio();
-        Permiso permiso = crear(nuevoPermiso(recurso, Accion.BUSCAR));
+        crear(nuevoPermiso(recurso, Accion.BUSCAR));
 
-        assertTrue(permisoRepositorio.buscarPorRecursoYAccion(recurso, Accion.BUSCAR, null).isPresent());
-        assertTrue(permisoRepositorio.buscarPorRecursoYAccion(recurso, Accion.BUSCAR, permiso.getPermisoId()).isEmpty());
+        assertTrue(permisoRepositorio.buscarPorRecursoYAccion(recurso, Accion.BUSCAR).isPresent());
+        assertTrue(permisoRepositorio.buscarPorRecursoYAccion(recurso, Accion.CREAR).isEmpty());
     }
 
     @Test

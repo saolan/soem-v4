@@ -26,6 +26,9 @@ import jakarta.persistence.Table;
  * {@code valor} es un campo heredado del esquema original sin semantica
  * definida para este modelo (ver comentario de columna en V2); se conserva
  * como nullable hasta que se decida su uso o se elimine.
+ * <p>
+ * {@code recurso} y {@code accion} son inmutables tras crear (ver
+ * {@code PermisoServicio}); por eso sus columnas son {@code updatable = false}.
  */
 @Entity
 @Table(name = "permiso")
@@ -44,11 +47,11 @@ public class Permiso implements Serializable {
     @Column(name = "valor", precision = 6, scale = 2)
     private BigDecimal valor;
 
-    @Column(name = "recurso", nullable = false, length = 100)
+    @Column(name = "recurso", nullable = false, updatable = false, length = 100)
     private String recurso;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "accion", nullable = false, length = 20)
+    @Column(name = "accion", nullable = false, updatable = false, length = 20)
     private Accion accion;
 
     public Integer getPermisoId() {

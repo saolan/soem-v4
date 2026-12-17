@@ -32,7 +32,9 @@ import jakarta.ws.rs.core.Response;
  * Endpoints REST del catalogo Permiso. Sin {@code DELETE}: la tabla no tiene
  * columna {@code estado} (ver Javadoc de {@code Permiso}), por lo que este
  * catalogo no admite baja logica ni fisica desde la API (un borrado fisico
- * podria romper cualquier {@code rol_perm} que ya lo referencie).
+ * podria romper cualquier {@code rol_perm} que ya lo referencie). En
+ * {@code PUT} solo cambian {@code descri} y {@code valor}: un
+ * {@code recurso} o {@code accion} distinto del guardado responde 400.
  */
 @Path("/permisos")
 @Consumes(MediaType.APPLICATION_JSON)
