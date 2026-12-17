@@ -32,7 +32,7 @@ import jakarta.persistence.criteria.Root;
 @ApplicationScoped
 public class PermisoRepositorio {
 
-    private static final Set<String> CAMPOS_ORDEN_PERMITIDOS = Set.of("permisoId", "descri", "recurso", "accion");
+    private static final Set<String> CAMPOS_ORDEN_PERMITIDOS = Set.of("permisoId", "descri", "recurso", "accion", "valor");
     private static final String CAMPO_ORDEN_PREDETERMINADO = "recurso";
 
     @PersistenceContext
@@ -46,19 +46,17 @@ public class PermisoRepositorio {
         entityManager.persist(permiso);
     }
 
-    public Optional<Permiso> buscarPorRecursoYAccion(String recurso, Accion accion, Integer idExcluido) {
+    /**
+     * Solo se consulta al crear: {@code recurso} y {@code accion} son
+     * inmutables, por eso no hace falta excluir el propio id.
+     */
+    public Optional<Permiso> buscarPorRecursoYAccion(String recurso, Accion accion) {
         CriteriaBuilder criteriaBuilder = entityManager.getCriteriaBuilder();
         CriteriaQuery<Permiso> query = criteriaBuilder.createQuery(Permiso.class);
         Root<Permiso> raiz = query.from(Permiso.class);
 
-        List<Predicate> predicados = new ArrayList<>();
-        predicados.add(criteriaBuilder.equal(raiz.get("recurso"), recurso));
-        predicados.add(criteriaBuilder.equal(raiz.get("accion"), accion));
-        if (idExcluido != null) {
-            predicados.add(criteriaBuilder.notEqual(raiz.get("permisoId"), idExcluido));
-        }
-
-        query.where(predicados.toArray(new Predicate[0]));
+        query.where(criteriaBuilder.equal(raiz.get("recurso"), recurso),
+                criteriaBuilder.equal(raiz.get("accion"), accion));
         return entityManager.createQuery(query).setMaxResults(1).getResultStream().findFirst();
     }
 
