@@ -21,7 +21,10 @@ public interface PermisoMapeador {
     PermisoDTO aPermisoDTO(Permiso permiso);
 
     // PUT reemplaza el registro: un campo opcional en null se vacia (ver AGENTS.md, MAPSTRUCT).
+    // recurso y accion son inmutables tras crear (PermisoServicio rechaza el cambio).
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.SET_TO_NULL)
     @Mapping(target = "permisoId", ignore = true)
+    @Mapping(target = "recurso", ignore = true)
+    @Mapping(target = "accion", ignore = true)
     void actualizarEntidadDesdeDto(PermisoDTO permisoDTO, @MappingTarget Permiso permiso);
 }
